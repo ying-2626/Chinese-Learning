@@ -206,6 +206,23 @@ test('empty content focuses the editor without requesting a URL or microphone', 
     assertIdle(f);
 });
 
+test('content over the evaluation limit is rejected before requesting a URL or microphone', async () => {
+    const f = fixture({ text: '你'.repeat(31) });
+    await f.speech.connectWebSocket();
+    assert.match(f.status.textContent, /最多 30 个字，现在是 31 个字/);
+    assert.equal(f.requests.length, 0);
+    assert.equal(f.recorders.length, 0);
+    assertIdle(f);
+});
+
+test('length counts Chinese characters and English words but not punctuation', () => {
+    const SpeechEvalModule = fixture().speech.constructor;
+    assert.equal(SpeechEvalModule.countUnits('你好，world! 2024年。'), 5);
+    assert.equal(SpeechEvalModule.lengthProblem('读句子', '好'.repeat(30) + '。'), '');
+    assert.equal(SpeechEvalModule.lengthProblem('读段落', '好'.repeat(120)), '');
+    assert.match(SpeechEvalModule.lengthProblem('读段落', '好'.repeat(121)), /读段落一次最多 120 个字/);
+});
+
 test('a guest receives a login link without requesting a URL or microphone', async () => {
     const f = fixture({ user: null });
     await f.speech.connectWebSocket();

@@ -18,8 +18,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // Speech Evaluation Module (handles .speech-evaluation section)
   window.speechEvalModule = new SpeechEvalModule();
 
-  // Magic Tool Module (handles .magic-tool2 section)
-  const magicTool = new MagicToolModule();
+  // 工具板块 (handles .tool-hub section)
+  window.toolHubModule = new ToolHubModule();
 
   // History Module (handles .history section)
   window.historyModule = new HistoryModule();

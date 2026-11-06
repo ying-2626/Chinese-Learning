@@ -1,0 +1,113 @@
+// 语音测评题库：按测评模式分组，level 1 入门、2 进阶、3 挑战。
+// pinyin 按字逐个写音节（与汉字一一对应，标点照抄）；「一」「不」标实际读音，三声变调不标。
+// 读汉字是腾讯单字模式，每条一个字；读句子不超过 30 字，读段落不超过 120 字。
+// source 用于古诗等注明出处，topic 便于以后按场景（中秋、点餐等）出题。
+window.SPEECH_PRESETS = {
+    '读汉字': [
+        { level: 1, text: '你', pinyin: 'nǐ' },
+        { level: 1, text: '好', pinyin: 'hǎo' },
+        { level: 1, text: '我', pinyin: 'wǒ' },
+        { level: 1, text: '他', pinyin: 'tā' },
+        { level: 1, text: '大', pinyin: 'dà' },
+        { level: 1, text: '小', pinyin: 'xiǎo' },
+        { level: 1, text: '妈', pinyin: 'mā' },
+        { level: 1, text: '天', pinyin: 'tiān' },
+        { level: 1, text: '口', pinyin: 'kǒu' },
+        { level: 1, text: '米', pinyin: 'mǐ' },
+        { level: 1, text: '花', pinyin: 'huā' },
+        { level: 1, text: '鱼', pinyin: 'yú' },
+        { level: 1, text: '马', pinyin: 'mǎ' },
+        { level: 1, text: '白', pinyin: 'bái' },
+        { level: 1, text: '红', pinyin: 'hóng' },
+
+        { level: 2, text: '是', pinyin: 'shì' },
+        { level: 2, text: '吃', pinyin: 'chī' },
+        { level: 2, text: '日', pinyin: 'rì' },
+        { level: 2, text: '知', pinyin: 'zhī' },
+        { level: 2, text: '四', pinyin: 'sì' },
+        { level: 2, text: '十', pinyin: 'shí' },
+        { level: 2, text: '热', pinyin: 'rè' },
+        { level: 2, text: '牛', pinyin: 'niú' },
+        { level: 2, text: '女', pinyin: 'nǚ' },
+        { level: 2, text: '绿', pinyin: 'lǜ' },
+        { level: 2, text: '船', pinyin: 'chuán' },
+        { level: 2, text: '床', pinyin: 'chuáng' },
+        { level: 2, text: '风', pinyin: 'fēng' },
+        { level: 2, text: '很', pinyin: 'hěn' },
+        { level: 2, text: '能', pinyin: 'néng' },
+
+        { level: 3, text: '儿', pinyin: 'ér' },
+        { level: 3, text: '略', pinyin: 'lüè' },
+        { level: 3, text: '雪', pinyin: 'xuě' },
+        { level: 3, text: '穷', pinyin: 'qióng' },
+        { level: 3, text: '熊', pinyin: 'xióng' },
+        { level: 3, text: '准', pinyin: 'zhǔn' },
+        { level: 3, text: '吹', pinyin: 'chuī' },
+        { level: 3, text: '嘴', pinyin: 'zuǐ' },
+        { level: 3, text: '窗', pinyin: 'chuāng' },
+        { level: 3, text: '软', pinyin: 'ruǎn' },
+        { level: 3, text: '闰', pinyin: 'rùn' },
+        { level: 3, text: '粤', pinyin: 'yuè' },
+        { level: 3, text: '冷', pinyin: 'lěng' },
+        { level: 3, text: '层', pinyin: 'céng' },
+        { level: 3, text: '损', pinyin: 'sǔn' }
+    ],
+
+    '读句子': [
+        { level: 1, text: '你好，很高兴认识你。', pinyin: 'nǐ hǎo, hěn gāo xìng rèn shi nǐ.' },
+        { level: 1, text: '今天天气很好。', pinyin: 'jīn tiān tiān qì hěn hǎo.' },
+        { level: 1, text: '我喜欢喝茶。', pinyin: 'wǒ xǐ huan hē chá.' },
+        { level: 1, text: '请问，洗手间在哪里？', pinyin: 'qǐng wèn, xǐ shǒu jiān zài nǎ lǐ?' },
+        { level: 1, text: '这个多少钱？', pinyin: 'zhè ge duō shao qián?' },
+        { level: 1, text: '我是学生。', pinyin: 'wǒ shì xué sheng.' },
+        { level: 1, text: '谢谢你的帮助。', pinyin: 'xiè xie nǐ de bāng zhù.' },
+        { level: 1, text: '明天见！', pinyin: 'míng tiān jiàn!' },
+
+        { level: 2, text: '服务员，我们要两碗牛肉面。', pinyin: 'fú wù yuán, wǒ men yào liǎng wǎn niú ròu miàn.', topic: '点餐' },
+        { level: 2, text: '请把菜单给我看看。', pinyin: 'qǐng bǎ cài dān gěi wǒ kàn kan.', topic: '点餐' },
+        { level: 2, text: '中秋节的晚上，全家人坐在院子里赏月。', pinyin: 'zhōng qiū jié de wǎn shang, quán jiā rén zuò zài yuàn zi lǐ shǎng yuè.', topic: '中秋' },
+        { level: 2, text: '月饼有很多种口味，我最喜欢莲蓉的。', pinyin: 'yuè bǐng yǒu hěn duō zhǒng kǒu wèi, wǒ zuì xǐ huan lián róng de.', topic: '中秋' },
+        { level: 2, text: '周末我们去公园散步吧。', pinyin: 'zhōu mò wǒ men qù gōng yuán sàn bù ba.' },
+        { level: 2, text: '他说话的声音很好听。', pinyin: 'tā shuō huà de shēng yīn hěn hǎo tīng.' },
+        { level: 2, text: '学习汉语要多听多说。', pinyin: 'xué xí hàn yǔ yào duō tīng duō shuō.' },
+        { level: 2, text: '春节的时候，大家都回家过年。', pinyin: 'chūn jié de shí hou, dà jiā dōu huí jiā guò nián.', topic: '春节' },
+
+        { level: 3, text: '四是四，十是十，十四是十四，四十是四十。', pinyin: 'sì shì sì, shí shì shí, shí sì shì shí sì, sì shí shì sì shí.', source: '绕口令' },
+        { level: 3, text: '吃葡萄不吐葡萄皮，不吃葡萄倒吐葡萄皮。', pinyin: 'chī pú tao bù tǔ pú tao pí, bù chī pú tao dào tǔ pú tao pí.', source: '绕口令' },
+        { level: 3, text: '妈妈骑马，马慢，妈妈骂马。', pinyin: 'mā ma qí mǎ, mǎ màn, mā ma mà mǎ.', source: '绕口令' },
+        { level: 3, text: '牛郎恋刘娘，刘娘念牛郎。', pinyin: 'niú láng liàn liú niáng, liú niáng niàn niú láng.', source: '绕口令' },
+        { level: 3, text: '红凤凰，粉凤凰，红粉凤凰花凤凰。', pinyin: 'hóng fèng huáng, fěn fèng huáng, hóng fěn fèng huáng huā fèng huáng.', source: '绕口令' },
+        { level: 3, text: '八百标兵奔北坡，炮兵并排北边跑。', pinyin: 'bā bǎi biāo bīng bēn běi pō, pào bīng bìng pái běi biān pǎo.', source: '绕口令' },
+        { level: 3, text: '床前明月光，疑是地上霜。', pinyin: 'chuáng qián míng yuè guāng, yí shì dì shàng shuāng.', source: '李白《静夜思》' },
+        { level: 3, text: '白日依山尽，黄河入海流。', pinyin: 'bái rì yī shān jìn, huáng hé rù hǎi liú.', source: '王之涣《登鹳雀楼》' }
+    ],
+
+    '读段落': [
+        { level: 1, text: '我叫小林，是一名大学生。我喜欢运动，也喜欢看书。周末的时候，我常常和朋友去公园跑步，然后一起吃午饭。',
+          pinyin: 'wǒ jiào xiǎo lín, shì yì míng dà xué shēng. wǒ xǐ huan yùn dòng, yě xǐ huan kàn shū. zhōu mò de shí hou, wǒ cháng cháng hé péng you qù gōng yuán pǎo bù, rán hòu yì qǐ chī wǔ fàn.' },
+        { level: 1, text: '今天是星期天，天气很好。早上，妈妈去超市买菜，爸爸在家打扫房间。我帮他们洗水果，大家都很开心。',
+          pinyin: 'jīn tiān shì xīng qī tiān, tiān qì hěn hǎo. zǎo shang, mā ma qù chāo shì mǎi cài, bà ba zài jiā dǎ sǎo fáng jiān. wǒ bāng tā men xǐ shuǐ guǒ, dà jiā dōu hěn kāi xīn.' },
+        { level: 1, text: '大家好，我来自法国，现在在上海学习汉语。我很喜欢中国菜，特别是饺子。我希望以后能用汉语和更多中国朋友聊天。',
+          pinyin: 'dà jiā hǎo, wǒ lái zì fǎ guó, xiàn zài zài shàng hǎi xué xí hàn yǔ. wǒ hěn xǐ huan zhōng guó cài, tè bié shì jiǎo zi. wǒ xī wàng yǐ hòu néng yòng hàn yǔ hé gèng duō zhōng guó péng you liáo tiān.' },
+
+        { level: 2, text: '中秋节是中国的传统节日，在每年农历八月十五。这一天晚上，月亮又大又圆。家人们聚在一起，吃月饼、赏月亮，说说心里话，表达对团圆的期盼。',
+          pinyin: 'zhōng qiū jié shì zhōng guó de chuán tǒng jié rì, zài měi nián nóng lì bā yuè shí wǔ. zhè yì tiān wǎn shang, yuè liang yòu dà yòu yuán. jiā rén men jù zài yì qǐ, chī yuè bǐng, shǎng yuè liang, shuō shuo xīn lǐ huà, biǎo dá duì tuán yuán de qī pàn.', topic: '中秋' },
+        { level: 2, text: '晚上我和同事去了一家川菜馆。服务员先给我们倒了茶，然后递上菜单。我们点了宫保鸡丁、麻婆豆腐和一碗米饭。菜很快就上来了，味道又香又辣。',
+          pinyin: 'wǎn shang wǒ hé tóng shì qù le yì jiā chuān cài guǎn. fú wù yuán xiān gěi wǒ men dào le chá, rán hòu dì shàng cài dān. wǒ men diǎn le gōng bǎo jī dīng, má pó dòu fu hé yì wǎn mǐ fàn. cài hěn kuài jiù shàng lái le, wèi dào yòu xiāng yòu là.', topic: '点餐' },
+        { level: 2, text: '刚开始学汉语的时候，我觉得声调特别难。老师让我每天跟着录音读十分钟。慢慢地，我能听出四个声调的区别了，说话也越来越自然。',
+          pinyin: 'gāng kāi shǐ xué hàn yǔ de shí hou, wǒ jué de shēng diào tè bié nán. lǎo shī ràng wǒ měi tiān gēn zhe lù yīn dú shí fēn zhōng. màn màn de, wǒ néng tīng chū sì gè shēng diào de qū bié le, shuō huà yě yuè lái yuè zì rán.' },
+        { level: 2, text: '我住的城市一年四季都很分明。春天花开得很美，夏天比较热，秋天的风很舒服，冬天有时候会下雪。我最喜欢秋天，因为可以去爬山。',
+          pinyin: 'wǒ zhù de chéng shì yì nián sì jì dōu hěn fēn míng. chūn tiān huā kāi de hěn měi, xià tiān bǐ jiào rè, qiū tiān de fēng hěn shū fu, dōng tiān yǒu shí hou huì xià xuě. wǒ zuì xǐ huan qiū tiān, yīn wèi kě yǐ qù pá shān.' },
+
+        { level: 3, text: '床前明月光，疑是地上霜。举头望明月，低头思故乡。',
+          pinyin: 'chuáng qián míng yuè guāng, yí shì dì shàng shuāng. jǔ tóu wàng míng yuè, dī tóu sī gù xiāng.', source: '李白《静夜思》' },
+        { level: 3, text: '春眠不觉晓，处处闻啼鸟。夜来风雨声，花落知多少。',
+          pinyin: 'chūn mián bù jué xiǎo, chù chù wén tí niǎo. yè lái fēng yǔ shēng, huā luò zhī duō shǎo.', source: '孟浩然《春晓》' },
+        { level: 3, text: '白日依山尽，黄河入海流。欲穷千里目，更上一层楼。',
+          pinyin: 'bái rì yī shān jìn, huáng hé rù hǎi liú. yù qióng qiān lǐ mù, gèng shàng yì céng lóu.', source: '王之涣《登鹳雀楼》' },
+        { level: 3, text: '明月几时有？把酒问青天。不知天上宫阙，今夕是何年。',
+          pinyin: 'míng yuè jǐ shí yǒu? bǎ jiǔ wèn qīng tiān. bù zhī tiān shàng gōng què, jīn xī shì hé nián.', source: '苏轼《水调歌头》', topic: '中秋' },
+        { level: 3, text: '四和十，十和四，十四和四十，四十和十四。说好四和十得靠舌头和牙齿。',
+          pinyin: 'sì hé shí, shí hé sì, shí sì hé sì shí, sì shí hé shí sì. shuō hǎo sì hé shí děi kào shé tou hé yá chǐ.', source: '绕口令' }
+    ]
+};

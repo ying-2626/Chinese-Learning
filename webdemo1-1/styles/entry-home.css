@@ -276,7 +276,10 @@ body.ui-home {
 
 /* 页脚 */
 .site-footer { display: grid; grid-template-columns: 200px 1fr; gap: 40px; width: min(var(--width), calc(100% - 48px)); margin: 0 auto; padding: 72px 0 28px; }
-.foot-brand img { width: 150px; }
+.foot-brand { display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; }
+.foot-brand img { width: 120px; }
+.foot-brand strong { margin-top: 4px; font-size: 20px; font-weight: 700; letter-spacing: .3em; text-indent: .3em; }
+.foot-brand span { color: var(--muted); font-size: 12px; }
 .foot-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
 .foot-cols h4 { margin-bottom: 14px; font-size: 14px; font-weight: 600; }
 .foot-cols a, .foot-cols span { display: block; margin-bottom: 8px; color: var(--muted); font-size: 14px; }

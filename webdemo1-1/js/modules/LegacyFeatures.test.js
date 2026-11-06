@@ -27,7 +27,7 @@ function chatFixture() {
     const chat = Object.create(Chatbot.prototype);
     Object.assign(chat, {
         inputEl:{value:'你好',focus() {}}, statusEl:{textContent:''}, messagesContainer:{replaceChildren() {}},
-        sending:false, loadingMessages:false, currentSessionId:7, currentChatId:'chat-7',
+        sending:false, loadingMessages:false, currentSessionId:7, currentChatId:'chat-7', history:[],
         sessions:[{id:7,title:'已有对话',chatId:'chat-7'}], appended:[], errors:[],
         updateControls(){}, renderSessionList(){},
         appendMessage(role,content) { const item={role,content}; this.appended.push(item); return {remove(){item.removed=true;}}; },
@@ -236,6 +236,21 @@ test('successful chat clears the draft only after both messages have persisted',
     };
     await failed.sendMessage();
     assert.equal(failed.inputEl.value, '你好');
+});
+
+test('chat sends the tutor persona and recent history because the model keeps no memory', async () => {
+    const chat = chatFixture();
+    chat.history = Array.from({length: 20}, (_, i) => ({role: i % 2 ? 'assistant' : 'user', content: '旧消息' + i}));
+    let sent;
+    chat.request = async (path, method, data) => {
+        if (path.startsWith('/api/')) { sent = data.messages; return {choices:[{message:{content:'答复'}}]}; }
+        return {id: 1};
+    };
+    await chat.sendMessage();
+    assert.equal(sent[0].role, 'system');
+    assert.deepEqual(sent.slice(1, -1), chat.history.slice(-14, -2));
+    assert.deepEqual(sent.at(-1), {role:'user', content:'你好'});
+    assert.deepEqual(chat.history.slice(-2), [{role:'user', content:'你好'}, {role:'assistant', content:'答复'}]);
 });
 
 function speechSaveFixture() {

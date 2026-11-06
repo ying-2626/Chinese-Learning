@@ -54,10 +54,27 @@
 .ui-workspace .practice-modes:has(input:disabled) { opacity: .7; }
 .ui-workspace .practice-modes label:has(input:disabled) { cursor: default; }
 .ui-workspace #feedback_text:not(:disabled) { color: #4f5d73 !important; }
+/* 题库：难度、换一题、拼音、听示范 */
+.ui-workspace .practice-deck { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-top: 14px; }
+.ui-workspace .practice-levels { display: flex; gap: 4px; }
+.ui-workspace .practice-levels button { min-height: 30px; padding: 4px 13px; color: #747c89; font: inherit; font-size: 12px; background: transparent; border: 1px solid #e6eaf0; border-radius: 999px; cursor: pointer; }
+.ui-workspace .practice-levels button[aria-pressed="true"] { color: #244c84; background: #eef4ff; border-color: #c9daf6; }
+.ui-workspace .practice-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.ui-workspace .practice-actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 4px 11px; color: #4b5b74; font: inherit; font-size: 12px; background: #f4f6fa; border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
+.ui-workspace .practice-actions button:hover:not(:disabled), .ui-workspace .practice-levels button:hover:not(:disabled) { border-color: #c9daf6; }
+.ui-workspace #practice_pinyin[aria-pressed="true"], .ui-workspace #practice_demo[data-state="playing"] { color: #244c84; background: #eef4ff; }
+.ui-workspace .practice-deck button:disabled { opacity: .55; cursor: default; }
+.ui-workspace .practice-deck button:focus-visible { outline: 3px solid #9bbff5; outline-offset: 2px; }
+.ui-workspace #practice_demo[data-state="loading"] i { animation: practice-spin 1s linear infinite; }
+@keyframes practice-spin { to { transform: rotate(360deg); } }
+.ui-workspace .eval-pinyin { margin: 18px 4px 0; color: #5f6f88; font-size: 15px; line-height: 1.7; letter-spacing: .02em; overflow-wrap: anywhere; }
+.ui-workspace .eval-pinyin:not([hidden]) + #evalText { margin-top: 8px !important; }
+.ui-workspace .eval-source { margin: -10px 4px 16px; color: #8e98a8; font-size: 12px; text-align: right; }
 @media (prefers-reduced-motion: reduce) {
   .ui-workspace .recording-capsule,
   .ui-workspace .recording-capsule #btn_control,
   .ui-workspace .recording-meter { transition: none; }
+  .ui-workspace #practice_demo[data-state="loading"] i { animation: none; }
   .ui-workspace .recording-capsule #btn_control::before { animation: none; }
 }
 @media (prefers-reduced-transparency: reduce) {

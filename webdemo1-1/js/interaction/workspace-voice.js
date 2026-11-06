@@ -56,7 +56,7 @@ let bridge = null, connected = false, checking = false, sceneActive = false;
 let entered = false, ownerSession = null, authRequired = false;
 let currentScene = null, messages = [];
 
-const contextFor = item => `${item.rules}\n你的开场白（已经对学习者说过）：${item.opening}`;
+const contextFor = item => item.opening ? `${item.rules}\n你的开场白（已经对学习者说过）：${item.opening}` : item.rules;
 function friendly(message = '', code) {
   if (/登录已失效|HTTP 401/.test(message)) return '登录已失效，请重新登录。';
   if (/启用语音/.test(message)) return '先点一下数字人画面中的「点击启用语音」，再试一次。';
@@ -208,8 +208,9 @@ function setOpen(open) {
   scene.classList.toggle('vi-with-chat', open); // 对话卡与人物并排，不遮挡人物
   openButton.setAttribute('aria-expanded', String(open));
   openButton.innerHTML = `${open ? '收起对话' : '开始对话'} <span aria-hidden="true">${open ? '−' : '↗'}</span>`;
-  if (open) enterCard();
-  else { controller.interrupt(); openButton.focus(); }
+  if (open) return enterCard();
+  controller.interrupt();
+  openButton.focus();
 }
 openButton.onclick = () => setOpen(root.hidden);
 $('close').onclick = () => setOpen(false);
@@ -245,6 +246,24 @@ window.addEventListener('storage', event => {
   }
 });
 window.addEventListener('pagehide', deactivateScene);
+// 文化家等工具把一个话题的问题交给数字人：切到语音交互，按该话题开一场问答，直接发出问题。
+window.addEventListener('voice:ask', async event => {
+  const { topic, question } = event.detail || {};
+  if (!topic || !question) return;
+  document.querySelector('#sidebar [data-module="voice"]')?.click();
+  await setOpen(true);
+  if (!window.LegacyContent.getUser() || authRequired) return;
+  currentScene = {
+    id: 'culture', name: topic, opening: '',
+    rules: `场景：中国文化问答，话题是「${topic}」。你是熟悉中国文化的老师，用简单的中文回答学习者的问题，一次两三句；` +
+      '传说和故事要说明是传说。回答后可以反问一个和话题有关的小问题，鼓励学习者用中文回答。',
+  };
+  messages = [];
+  showError('');
+  renderChat();
+  await controller.start();
+  if (controller.state.sessionId) sendReply(question);
+});
 function start() {
   renderChat();
   render(controller.state);

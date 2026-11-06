@@ -7,7 +7,7 @@ class Sidebar {
             { id: 'speech-evaluation', name: '语音测评', icon: 'speech_evaluation', module: 'speech-evaluation' },
             { id: 'voice', name: '语音交互', icon: 'voice', module: 'voice' },
             { id: 'chat-bot', name: 'AI 对话', icon: 'chat', module: 'chatbot2' },
-            { id: 'magic-tool', name: '工具', icon: 'magictool', module: 'magic-tool2' },
+            { id: 'magic-tool', name: '工具', icon: 'magictool', module: 'tool-hub' },
             { id: 'custom-learning', name: '个性化学习', icon: 'magictool', module: 'custom-learning' },
             { id: 'exam-service', name: '考试冲刺', icon: 'speech_evaluation', module: 'exam-service' },
             { id: 'history', name: '评测记录', icon: 'history', module: 'history' },
@@ -35,7 +35,7 @@ class Sidebar {
 
     render() {
         const headerHtml = document.body.classList.contains('ui-workspace')
-            ? `<div class="side-header"><img src="./img/side_logo.png" alt="" class="logo"><span>声动汉语</span></div>`
+            ? `<div class="side-header"><img src="./img/side_logo.png" alt="" class="logo"><span>声达聆</span></div>`
             : `<div class="side-header"><img src="./img/logo.png" alt="logo" class="logo"></div>`;
 
         let contentHtml = '<div class="side-content">';

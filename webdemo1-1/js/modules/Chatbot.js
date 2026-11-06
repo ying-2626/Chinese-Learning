@@ -1,9 +1,16 @@
 class ChatbotModule {
+    // 大模型不保存对话，每次带上人设和最近几条消息。
+    static SYSTEM = '你是「声达聆」的中文学习助手，面向正在学习汉语的学习者。用简体中文回答，语言简单清楚；' +
+        '学习者用其他语言提问时，可以先用对方的语言简短说明，再给出中文。解释词语或句子时附上拼音和一两个例句；' +
+        '学习者写的句子有错时，先指出错在哪里，再给出正确说法。回答尽量简短，可以用简单列表，不要用加粗；不要编造不确定的内容。';
+    static HISTORY = 12;
+
     constructor() {
         this.container = document.getElementById('chat-bot');
         this.currentSessionId = null;
         this.currentChatId = null;
         this.sessions = [];
+        this.history = [];
         this.sending = false;
         this.loadingMessages = false;
         this.authRequired = false;
@@ -175,11 +182,12 @@ class ChatbotModule {
             if (requestVersion !== this.sessionRequest) return;
             if (!Array.isArray(messages)) throw new Error('消息格式异常，请重试');
             this.messagesContainer.replaceChildren();
-            messages.forEach(message => {
-                if (['user', 'assistant'].includes(message.role)) this.appendMessage(message.role, message.content);
-            });
+            this.history = messages.filter(message => ['user', 'assistant'].includes(message.role))
+                .map(({ role, content }) => ({ role, content }));
+            this.history.forEach(message => this.appendMessage(message.role, message.content));
         } catch (error) {
             if (requestVersion !== this.sessionRequest) return;
+            this.history = [];
             this.messagesContainer.replaceChildren();
             this.showError(error, () => this.switchSession(sessionId));
         } finally {
@@ -228,6 +236,7 @@ class ChatbotModule {
                 ++this.sessionRequest;
                 this.currentSessionId = null;
                 this.currentChatId = null;
+                this.history = [];
                 this.messagesContainer.replaceChildren();
                 if (this.sessions.length) await this.switchSession(this.sessions[0].id);
             }
@@ -258,6 +267,7 @@ class ChatbotModule {
                 this.sessions.unshift(session);
                 this.currentSessionId = session.id;
                 this.currentChatId = session.chatId;
+                this.history = [];
                 this.messagesContainer.replaceChildren();
                 this.renderSessionList();
             }
@@ -269,13 +279,18 @@ class ChatbotModule {
             this.appendMessage('user', content);
             thinking = this.appendMessage('assistant', '思考中……');
             const result = await this.request('/api/fastgpt/chat/completions', 'post', {
-                chatId, stream: false, detail: false, messages: [{ content, role: 'user' }]
+                chatId, stream: false, messages: [
+                    { role: 'system', content: ChatbotModule.SYSTEM },
+                    ...this.history.slice(-ChatbotModule.HISTORY),
+                    { role: 'user', content }
+                ]
             });
             const answer = result?.choices?.[0]?.message?.content;
             if (typeof answer !== 'string' || !answer.trim()) throw new Error('AI 未返回有效回复，请重试');
             thinking.remove();
             thinking = null;
             this.appendMessage('assistant', answer);
+            this.history.push({ role: 'user', content }, { role: 'assistant', content: answer });
             answerReceived = true;
             await this.request('/chat/sessions/' + sessionId + '/messages', 'post', { role: 'assistant', content: answer });
             const session = this.sessions.find(item => item.id === sessionId);

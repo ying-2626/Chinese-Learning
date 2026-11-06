@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>声动汉语</title>
+    <title>声达聆</title>
     <link rel="stylesheet" href="./styles/index.css">
     <link rel="icon" href="./img/side_logo.png">
 
@@ -51,9 +51,10 @@
     <link rel="stylesheet" href="styles/ui-motion.css?v=20260927">
     <link rel="stylesheet" href="styles/liquid-glass.css?v=20260927">
     <link rel="stylesheet" href="styles/voice-interaction.css?v=20261104d">
-    <link rel="stylesheet" href="styles/practice-experience.css?v=20260928">
+    <link rel="stylesheet" href="styles/practice-experience.css?v=20261105">
     <link rel="stylesheet" href="styles/score-motion.css?v=20260928">
     <link rel="stylesheet" href="styles/exam-center.css?v=20261103">
+    <link rel="stylesheet" href="styles/tools.css?v=20261106e">
 </head>
 
 <body class="ui-workspace">
@@ -73,8 +74,23 @@
             <label><input type="radio" name="group" value="读句子"> 读句子</label>
             <label><input type="radio" name="group" value="读段落"> 读段落</label>
                     </div>
+                    <div class="practice-deck">
+                        <div class="practice-levels" role="group" aria-label="难度">
+                            <button type="button" data-level="1" aria-pressed="true">入门</button>
+                            <button type="button" data-level="2" aria-pressed="false">进阶</button>
+                            <button type="button" data-level="3" aria-pressed="false">挑战</button>
+                        </div>
+                        <div class="practice-actions">
+                            <button type="button" id="practice_demo" aria-label="听示范"><i class="ph ph-speaker-high" aria-hidden="true"></i><span>听示范</span></button>
+                            <button type="button" id="practice_pinyin" aria-pressed="true"><i class="ph ph-text-aa" aria-hidden="true"></i><span>拼音</span></button>
+                            <button type="button" id="practice_next"><i class="ph ph-shuffle" aria-hidden="true"></i><span>换一题</span></button>
+                            <button type="button" id="practice_custom"><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>自己输入</span></button>
+                        </div>
+                    </div>
+                    <p id="evalPinyin" class="eval-pinyin" lang="zh-Latn-pinyin" hidden></p>
             <div id="evalText" contenteditable="true" role="textbox" aria-label="朗读内容" aria-multiline="true" data-placeholder="输入你想要朗读的内容"
                 style="width: 500px; height: 130px; font-size: 16px; padding: 10px; border: 2px solid #007bff; border-radius: 5px; outline: none; transition: border 0.3s; box-sizing: border-box; background-color: White; margin-top: 30px; overflow: auto;"></div>
+                    <p id="evalSource" class="eval-source" hidden></p>
                     <div class="practice-controls">
                         <div class="recording-capsule" data-state="idle">
                             <div class="recording-meter" aria-hidden="true">
@@ -188,82 +204,8 @@
             </div>
         </div>
 
-        <!-- Magic Tool板块 -->
-        <div class="module magic-tool2" id="magic-tool" style="display:none;">
-            <div class="tool-cover"></div>
-            <div class="toolchoice">
-                <div class="toolchoice1">
-                    <div class="toolchoice11">
-                        <div class="toolchoice111">AI 学习工具</div>
-                    </div>
-                </div>
-                <div class="toolchoice2">
-                    <button class="active" data-category="all"><img src="img/icon-all.png" alt=""> 全部</button>
-                    <button data-category="vocab">词汇语法</button>
-                    <button data-category="writing">阅读写作</button>
-                    <button data-category="culture">文化翻译</button>
-                    <button data-category="speaking">口语朗读</button>
-                </div>
-            </div>
-            <div class="AllTools">
-                <div class="tools Tool1" data-category="vocab">
-                    <img src="SVG/单词本.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">单词本</div>
-                        <div class="h2p">根据您学习的主题提供HSK 1-6级中文单词的记背和检测</div>
-                    </div>
-                </div>
-                <div class="tools Content" data-category="writing">
-                    <img src="SVG/演讲家.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">演讲家</div>
-                        <div class="h2p">基于您需要的话题和要求，进行AI生成的演讲稿撰写</div>
-                    </div>
-                </div>
-                <div class="tools Questions" data-category="vocab">
-                    <img src="SVG/语法.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">语法家</div>
-                        <div class="h2p">为您讲解语法点，纠正您句子中的语法错误</div>
-                    </div>
-                </div>
-                <div class="tools Intellectual Prep" data-category="writing">
-                    <img src="SVG/阅读.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">阅读家</div>
-                        <div class="h2p">提供不同难度的阅读材料</div>
-                    </div>
-                </div>
-                <div class="tools Intellectual Prep" data-category="culture">
-                    <img src="SVG/文化.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">文化家</div>
-                        <div class="h2p">提供中国文化相关的知识</div>
-                    </div>
-                </div>
-                <div class="tools Intellectual Prep" data-category="culture">
-                    <img src="SVG/中外互译.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">中外互译</div>
-                        <div class="h2p">提供中外互译功能</div>
-                    </div>
-                </div>
-                <div class="tools Intellectual Prep" data-category="writing">
-                    <img src="SVG/写作生成.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">写作生成</div>
-                        <div class="h2p">提供写作生成功能</div>
-                    </div>
-                </div>
-                <div class="tools Intellectual Prep" data-category="speaking">
-                    <img src="SVG/朗读.svg" alt="">
-                    <div class="text-container">
-                        <div class="h1p">朗读家</div>
-                        <div class="h2p">提供朗读功能</div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <!-- 工具板块：内容由 js/modules/tools/ 渲染 -->
+        <div class="module tool-hub" id="magic-tool" style="display:none;"></div>
 
         <!-- 个性化学习方案定制板块 - 购买后功能页面 -->
         <div class="module custom-learning" id="custom-learning" style="display:none;">
@@ -499,14 +441,28 @@
     <script src="js/prompt/prompts.js?v=20260927"></script>
 
     <!-- Modules Scripts -->
-    <script src="js/components/Sidebar.js?v=20261103"></script>
+    <script src="js/components/Sidebar.js?v=20261104"></script>
     <script src="js/modules/LegacyContent.js?v=20260927"></script>
     <script src="js/modules/Chatbot.js?v=20261104c"></script>
     <script src="js/modules/FeedbackSpeech.js?v=20260927"></script>
     <script src="js/recording-capsule.js?v=20260928"></script>
     <script src="js/score-motion.js?v=20260928"></script>
-    <script src="js/modules/SpeechEval.js?v=20261104"></script>
-    <script src="js/modules/MagicTool.js?v=20261104"></script>
+    <script src="js/modules/SpeechEval.js?v=20261105"></script>
+    <script src="js/modules/speech-presets.js?v=20261105"></script>
+    <script src="js/modules/SpeechPractice.js?v=20261105"></script>
+    <script src="js/modules/tools/ToolKit.js?v=20261106"></script>
+    <script src="js/modules/tools/reading-library.js?v=20261106"></script>
+    <script src="js/modules/tools/Translator.js?v=20261106"></script>
+    <script src="js/modules/tools/SpeechWriter.js?v=20261104"></script>
+    <script src="js/modules/tools/Reading.js?v=20261106"></script>
+    <script src="js/modules/tools/WordBook.js?v=20261106"></script>
+    <script src="js/modules/tools/WordPicker.js?v=20261106b"></script>
+    <script src="js/modules/tools/grammar-points.js?v=20261106"></script>
+    <script src="js/modules/tools/Grammar.js?v=20261106b"></script>
+    <script src="js/modules/tools/Writing.js?v=20261106b"></script>
+    <script src="js/modules/tools/culture-graph.js?v=20261106"></script>
+    <script src="js/modules/tools/Culture.js?v=20261106b"></script>
+    <script src="js/modules/tools/ToolHub.js?v=20261106c"></script>
     <script src="js/modules/History.js?v=20261104c"></script>
     <script src="js/modules/Love.js?v=20261104b"></script>
     <script src="js/modules/CustomLearning.js?v=20261104d"></script>
@@ -624,10 +580,10 @@
     </script>
 
     <!-- Main Script -->
-    <script src="js/index.js?v=20260927"></script>
+    <script src="js/index.js?v=20261104"></script>
     <script defer src="js/ui-motion.js?v=20261104c"></script>
     <script defer src="js/liquid-glass.js?v=20260927"></script>
-    <script type="module" src="js/interaction/workspace-voice.js?v=20261104b"></script>
+    <script type="module" src="js/interaction/workspace-voice.js?v=20261106"></script>
 </body>
 
 </html>

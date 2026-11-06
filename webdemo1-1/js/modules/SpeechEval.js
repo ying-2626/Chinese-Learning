@@ -235,6 +235,24 @@ class SpeechEvalModule {
         }
     }
 
+    selectedMode() {
+        return document.querySelector('input[type="radio"][name="group"]:checked')?.value || '读汉字';
+    }
+
+    // 腾讯口语评测按汉字或英文单词计数：句子模式最多 30，段落模式最多 120。
+    static countUnits(text) {
+        return (String(text).match(/[\u3400-\u9fff\uf900-\ufaff]|[A-Za-z0-9']+/g) || []).length;
+    }
+
+    static lengthProblem(mode, text) {
+        const limit = mode === '读段落' ? 120 : 30;
+        const count = SpeechEvalModule.countUnits(text);
+        if (count <= limit) return '';
+        return mode === '读段落'
+            ? `读段落一次最多 ${limit} 个字，现在是 ${count} 个字，请删短一些`
+            : `${mode}一次最多 ${limit} 个字，现在是 ${count} 个字，可以删短一些或换成「读段落」`;
+    }
+
     showRecordingStatus(message, needsLogin = false) {
         const status = document.getElementById('recording_status');
         if (!status) return;
@@ -740,6 +758,11 @@ class SpeechEvalModule {
         if (!document.getElementById('evalText').innerText.trim()) {
             this.showRecordingStatus('请输入朗读内容');
             document.getElementById('evalText').focus();
+            return;
+        }
+        const tooLong = SpeechEvalModule.lengthProblem(this.selectedMode(), document.getElementById('evalText').innerText);
+        if (tooLong) {
+            this.showRecordingStatus(tooLong);
             return;
         }
         if (!LegacyContent.getUser()) {
