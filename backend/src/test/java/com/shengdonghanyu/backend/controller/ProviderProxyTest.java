@@ -31,6 +31,7 @@ class ProviderProxyTest {
         ReflectionTestUtils.setField(fast,"sessionUtils",sessions);
         ReflectionTestUtils.setField(fast,"apiKey","");
         ReflectionTestUtils.setField(fast,"apiUrl","https://provider.invalid/chat");
+        ReflectionTestUtils.setField(fast,"model","deepseek-flash");
         upstream=MockRestServiceServer.bindTo((RestTemplate)ReflectionTestUtils.getField(fast,"restTemplate")).build();
         speech=new TencentSoeProxyController();
         ReflectionTestUtils.setField(speech,"sessionUtils",sessions);
@@ -52,6 +53,18 @@ class ProviderProxyTest {
         upstream.verify();
     }
 
+    @Test void speechEvaluationRejectsTextOverTheModeLimitBeforeSigning() {
+        for (String field:new String[]{"appId","secretId","secretKey"}) ReflectionTestUtils.setField(speech,field,"unit-test");
+        TencentSoeProxyController.SoeWebSocketRequest sentence=new TencentSoeProxyController.SoeWebSocketRequest();
+        sentence.setEvalMode(1); sentence.setRefText("你".repeat(30)+"，hello。");
+        Result tooLong=speech.getWebSocketUrl(sentence);
+        assertNotEquals(0,tooLong.getCode()); assertTrue(tooLong.getMessage().contains("最多 30"));
+        sentence.setEvalMode(2);
+        assertEquals(0,speech.getWebSocketUrl(sentence).getCode());
+        sentence.setRefText("好".repeat(121));
+        assertTrue(speech.getWebSocketUrl(sentence).getMessage().contains("最多 120"));
+    }
+
     @Test void validCompletionUsesBearerHeaderAndPreservesExistingEnvelope() {
         ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
         upstream.expect(requestTo("https://provider.invalid/chat")).andExpect(method(HttpMethod.POST))
@@ -59,6 +72,26 @@ class ProviderProxyTest {
                 .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"你好\"}}]}",MediaType.APPLICATION_JSON));
         Result result=fast.chatCompletions(request);
         assertEquals(0,result.getCode()); assertNotNull(result.getResult()); upstream.verify();
+    }
+
+    @Test void forwardsOnlyRolesAndContentWithServerChosenModelAndThinkingOff() {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        upstream.expect(requestTo("https://provider.invalid/chat"))
+                .andExpect(content().json("{\"model\":\"deepseek-flash\",\"thinking\":{\"type\":\"disabled\"},\"stream\":false,"
+                        + "\"messages\":[{\"role\":\"system\",\"content\":\"人设\"},{\"role\":\"user\",\"content\":\"你好\"}]}",true))
+                .andRespond(withSuccess("{\"choices\":[{\"message\":{\"content\":\"你好\"}}]}",MediaType.APPLICATION_JSON));
+        String fastGptShaped="{\"chatId\":\"c-1\",\"detail\":false,\"stream\":false,\"model\":\"client-choice\","
+                + "\"messages\":[{\"role\":\"system\",\"content\":\"人设\"},{\"role\":\"user\",\"content\":\"你好\",\"name\":\"x\"}]}";
+        assertEquals(0,fast.chatCompletions(fastGptShaped).getCode());
+        upstream.verify();
+    }
+
+    @Test void rejectsUnknownRolesAndOversizedRequestsWithoutCallingTheProvider() {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        assertNotEquals(0,fast.chatCompletions(request.replace("\"user\"","\"tool\"")).getCode());
+        String huge="x".repeat(FastGptProxyController.MAX_TOTAL_CHARS+1);
+        assertNotEquals(0,fast.chatCompletions("{\"messages\":[{\"role\":\"user\",\"content\":\""+huge+"\"}]}").getCode());
+        upstream.verify();
     }
 
     @Test void upstreamErrorAndEmptySuccessfulBodyNeverBecomeSuccessfulAssistantAnswers() {

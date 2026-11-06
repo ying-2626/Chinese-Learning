@@ -103,7 +103,7 @@ class InteractionControllerTest {
         when(loginSession.getUserId()).thenThrow(new MyException(EnumExceptionType.NEED_SESSION_ID));
         String body = mapper.writeValueAsString(Map.of("sessionId", "unused", "turnId", 1,
                 "type", "text.submit", "text", "你好"));
-        for (String endpoint : new String[]{"session", "event", "interrupt", "tts"}) {
+        for (String endpoint : new String[]{"session", "event", "interrupt", "tts", "reference-tts"}) {
             mvc.perform(post("/api/interaction/" + endpoint).contentType("application/json").content(body))
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("authentication_required"));
@@ -255,6 +255,15 @@ class InteractionControllerTest {
                 .andExpect(status().isOk());
         mvc.perform(post("/api/interaction/tts").session(browser).contentType("application/json").content(tts))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("stale_turn"));
+    }
+
+    @Test
+    void referenceTtsNeedsNoInteractionSessionButRejectsOverlongText() throws Exception {
+        mvc.perform(post("/api/interaction/reference-tts").contentType("application/json")
+                        .content(mapper.writeValueAsString(Map.of("text", "你".repeat(201)))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid_request"));
+        mvc.perform(post("/api/interaction/reference-tts").contentType("application/json").content("{}"))
+                .andExpect(status().isBadRequest());
     }
 
     private String createSession(MockHttpSession browser) throws Exception {

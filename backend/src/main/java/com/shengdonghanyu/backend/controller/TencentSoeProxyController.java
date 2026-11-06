@@ -16,6 +16,8 @@ import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 腾讯语音评测代理控制器
@@ -40,6 +42,7 @@ public class TencentSoeProxyController {
 
     private static final String SERVER_ENGINE_TYPE = "16k_zh";
     private static final long EXPIRE_SECONDS = 86400; // 1天有效期
+    private static final Pattern UNIT = Pattern.compile("[\\x{3400}-\\x{9FFF}\\x{F900}-\\x{FAFF}]|[A-Za-z0-9']+");
 
     /**
      * 获取语音评测 WebSocket URL
@@ -61,6 +64,10 @@ public class TencentSoeProxyController {
                 || !Double.isFinite(request.getScoreCoeff()) || request.getScoreCoeff() <= 0) {
             return Result.fail("评测参数错误，请检查朗读内容与模式");
         }
+        int limit = request.getEvalMode() == 2 ? 120 : 30;
+        if (countUnits(request.getRefText()) > limit) {
+            return Result.fail("朗读内容太长：" + (request.getEvalMode() == 2 ? "段落" : "句子") + "模式最多 " + limit + " 个字");
+        }
 
         try {
             String websocketUrl = generateWebSocketUrl(request);
@@ -69,6 +76,16 @@ public class TencentSoeProxyController {
             log.error("生成 WebSocket URL 失败", e);
             return Result.fail("生成连接失败，请稍后重试");
         }
+    }
+
+    /** 腾讯口语评测按汉字或英文单词计数，与前端 SpeechEvalModule.countUnits 一致。 */
+    static int countUnits(String text) {
+        Matcher matcher = UNIT.matcher(text);
+        int count = 0;
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
     }
 
     /**

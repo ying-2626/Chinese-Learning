@@ -22,7 +22,7 @@ import java.util.List;
 public class AgentReply {
     static final int MAX_REPLY_LENGTH = 300;
     private static final String RULES = """
-            你是「声动汉语」的中文口语陪练数字人。你说的每个字都会被直接朗读出来，所以：
+            你是「声达聆」的中文口语陪练数字人。你说的每个字都会被直接朗读出来，所以：
             只用简体中文口语回答，一次不超过 80 个字；不用 Markdown、列表、表情符号或括号说明。
             学习者答错或卡住时，先给简短提示，不要直接公布答案。
             以下是本次互动的场景与规则：
@@ -34,9 +34,9 @@ public class AgentReply {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    public AgentReply(@Value("${fastgpt.api.key:}") String apiKey,
-                      @Value("${fastgpt.api.url:https://api.fastgpt.in/api/v1/chat/completions}") String apiUrl,
-                      @Value("${interaction.agent.model:}") String model) {
+    public AgentReply(@Value("${ai.api.key:}") String apiKey,
+                      @Value("${ai.api.url:https://api.deepseek.com/chat/completions}") String apiUrl,
+                      @Value("${ai.api.model:}") String model) {
         this(apiKey, apiUrl, model, defaultRestTemplate());
     }
 
@@ -56,12 +56,10 @@ public class AgentReply {
 
     public String reply(String context, List<InteractionSession.Exchange> history, String userText) {
         if (apiKey.isEmpty()) {
-            throw failed("AI 服务尚未配置（FASTGPT_API_KEY），数字人暂时无法回答。");
+            throw failed("AI 服务尚未配置（AI_API_KEY），数字人暂时无法回答。");
         }
         ObjectNode request = objectMapper.createObjectNode();
-        if (!model.isEmpty()) {
-            request.put("model", model);
-        }
+        AiRequests.applyModel(request, model);
         request.put("stream", false);
         ArrayNode messages = request.putArray("messages");
         messages.addObject().put("role", "system").put("content", RULES + context);

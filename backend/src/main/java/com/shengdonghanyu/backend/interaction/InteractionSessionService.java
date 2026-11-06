@@ -68,6 +68,12 @@ public class InteractionSessionService {
         return speechSynthesis.synthesize(requireSession(httpSession), turnId, text);
     }
 
+    /** 语音测评的示范读音：只要求登录，不需要数字人会话。 */
+    public byte[] synthesizeReference(String text) {
+        loginSession.getUserId();
+        return speechSynthesis.synthesizeText(text);
+    }
+
     private InteractionSession requireSession(HttpSession httpSession, String sessionId) {
         InteractionSession session = requireSession(httpSession);
         if (!session.id().equals(sessionId)) {

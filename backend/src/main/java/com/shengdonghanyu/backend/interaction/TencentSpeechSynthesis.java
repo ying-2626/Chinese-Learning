@@ -69,14 +69,23 @@ public class TencentSpeechSynthesis implements SpeechSynthesis {
     @Override
     public byte[] synthesize(InteractionSession session, long turnId, String text) {
         session.requireSpeech(turnId, text);
+        // 被打断或已有新一轮时立即停止，不再继续请求后续片段。
+        return render(text, () -> session.requireSpeech(turnId, text));
+    }
+
+    @Override
+    public byte[] synthesizeText(String text) {
+        return render(text, () -> { });
+    }
+
+    private byte[] render(String text, Runnable afterChunk) {
         if (secretId.isEmpty() || secretKey.isEmpty()) {
-            throw unavailable("腾讯云语音合成尚未配置（TENCENT_TTS_SECRET_ID / TENCENT_TTS_SECRET_KEY），数字人暂时无法发声。");
+            throw unavailable("腾讯云语音合成尚未配置（TENCENT_TTS_SECRET_ID / TENCENT_TTS_SECRET_KEY），暂时无法发声。");
         }
         ByteArrayOutputStream pcm = new ByteArrayOutputStream();
         for (String chunk : split(text)) {
             pcm.writeBytes(synthesizeChunk(chunk));
-            // 被打断或已有新一轮时立即停止，不再继续请求后续片段。
-            session.requireSpeech(turnId, text);
+            afterChunk.run();
         }
         if (pcm.size() == 0) {
             throw unavailable("没有可朗读的文字。");

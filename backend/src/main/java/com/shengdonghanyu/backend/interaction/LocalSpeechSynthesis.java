@@ -21,9 +21,39 @@ import java.util.concurrent.TimeUnit;
 public class LocalSpeechSynthesis implements SpeechSynthesis {
     private static final Logger LOG = LoggerFactory.getLogger(LocalSpeechSynthesis.class);
 
+    /** 对话轮次对 say 进程的登记与校验；示范读音不属于任何轮次，全部为空操作。 */
+    private interface Turn {
+        Turn NONE = new Turn() { };
+
+        default void check() { }
+
+        default void register(Process process) { }
+
+        default void checkProcess(Process process) { }
+
+        default void complete(Process process) { }
+
+        default void release(Process process) { }
+    }
+
     @Override
     public byte[] synthesize(InteractionSession session, long turnId, String text) {
-        session.requireSpeech(turnId, text);
+        return say(text, new Turn() {
+            @Override public void check() { session.requireSpeech(turnId, text); }
+            @Override public void register(Process process) { session.registerSpeech(turnId, text, process); }
+            @Override public void checkProcess(Process process) { session.requireSpeechProcess(turnId, process); }
+            @Override public void complete(Process process) { session.completeSpeech(turnId, process); }
+            @Override public void release(Process process) { session.releaseSpeech(process); }
+        });
+    }
+
+    @Override
+    public byte[] synthesizeText(String text) {
+        return say(text, Turn.NONE);
+    }
+
+    private byte[] say(String text, Turn turn) {
+        turn.check();
         Path executable = Path.of("/usr/bin/say");
         if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac")
                 || !Files.isExecutable(executable)) {
@@ -38,15 +68,15 @@ public class LocalSpeechSynthesis implements SpeechSynthesis {
                     .redirectOutput(ProcessBuilder.Redirect.DISCARD)
                     .redirectError(ProcessBuilder.Redirect.DISCARD)
                     .start();
-            session.registerSpeech(turnId, text, process);
+            turn.register(process);
             try (OutputStream stdin = process.getOutputStream()) {
                 stdin.write(text.getBytes(StandardCharsets.UTF_8));
             }
             if (!process.waitFor(20, TimeUnit.SECONDS)) {
-                session.requireSpeechProcess(turnId, process);
+                turn.checkProcess(process);
                 throw unavailable("本地语音生成超时，请缩短台词后重试。");
             }
-            session.requireSpeechProcess(turnId, process);
+            turn.checkProcess(process);
             if (process.exitValue() != 0) {
                 throw unavailable("本地语音生成失败，请检查 macOS 的 Tingting 中文语音是否可用。");
             }
@@ -55,19 +85,19 @@ public class LocalSpeechSynthesis implements SpeechSynthesis {
                     || audio[3] != 'F' || audio[8] != 'W' || audio[9] != 'A' || audio[10] != 'V' || audio[11] != 'E') {
                 throw unavailable("本地语音没有生成有效 WAV 音频。");
             }
-            session.completeSpeech(turnId, process);
+            turn.complete(process);
             return audio;
         } catch (IOException error) {
             // 中断导致的管道关闭应报告过期轮次，不能伪装为一个可播放的成功结果。
-            if (process == null) session.requireSpeech(turnId, text);
-            else session.requireSpeechProcess(turnId, process);
+            if (process == null) turn.check();
+            else turn.checkProcess(process);
             throw unavailable("本地语音生成失败，请检查 macOS 的语音服务。");
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw unavailable("本地语音生成已中断。");
         } finally {
             if (process != null) {
-                session.releaseSpeech(process);
+                turn.release(process);
                 if (process.isAlive()) {
                     process.destroyForcibly();
                 }

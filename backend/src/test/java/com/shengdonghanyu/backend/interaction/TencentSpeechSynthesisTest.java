@@ -93,6 +93,17 @@ class TencentSpeechSynthesisTest {
     }
 
     @Test
+    void referenceTextIsSynthesizedWithoutAnInteractionTurn() {
+        expectChunk(new byte[]{7, 8});
+
+        byte[] wav = synthesis.synthesizeText("床前明月光。");
+
+        tencent.verify();
+        assertEquals(List.of("床前明月光。"), sentTexts);
+        assertArrayEquals(new byte[]{7, 8}, Arrays.copyOfRange(wav, 44, wav.length));
+    }
+
+    @Test
     void tencentErrorIsReportedWithItsCodeAndStopsTheTurn() {
         InteractionSession session = readySession("你好。");
         tencent.expect(requestTo("https://tts.tencentcloudapi.com/")).andRespond(withSuccess(

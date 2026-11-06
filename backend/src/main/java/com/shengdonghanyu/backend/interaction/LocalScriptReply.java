@@ -8,7 +8,7 @@ public class LocalScriptReply implements InteractionReply {
     public Reply reply(InteractionSessionService.Event event, String previousReply) {
         if ("action.request".equals(event.type())) {
             if ("introduce".equals(event.action())) {
-                return new Reply("你好，我是声动汉语的互动角色。这里正在验证输入、指定台词、播放完成和打断。"
+                return new Reply("你好，我是声达聆的互动角色。这里正在验证输入、指定台词、播放完成和打断。"
                         + "当前回复来自本地脚本，没有调用大模型。", "互动底座介绍");
             }
             return new Reply(previousReply.isEmpty() ? "还没有可以重复的回复，请先输入一句话。" : previousReply,

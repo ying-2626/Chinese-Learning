@@ -70,6 +70,14 @@ public class InteractionController {
                 .cacheControl(CacheControl.noStore()).contentLength(audio.length).body(audio);
     }
 
+    // 语音测评的示范读音：段落最多 120 字，连同标点按 200 个字符封顶。
+    @PostMapping("/reference-tts")
+    public ResponseEntity<byte[]> referenceTts(@RequestBody JsonNode body) {
+        byte[] audio = sessions.synthesizeReference(requiredText(body, "text", 200));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("audio/wav"))
+                .cacheControl(CacheControl.noStore()).contentLength(audio.length).body(audio);
+    }
+
     private String requiredText(JsonNode body, String name, int maxLength) {
         JsonNode value = body.get(name);
         if (value == null || !value.isTextual() || value.textValue().isBlank()
