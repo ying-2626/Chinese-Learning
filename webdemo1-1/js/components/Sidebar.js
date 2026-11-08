@@ -35,7 +35,7 @@ class Sidebar {
 
     render() {
         const headerHtml = document.body.classList.contains('ui-workspace')
-            ? `<div class="side-header"><img src="./img/side_logo.png" alt="" class="logo"><span>声达聆</span></div>`
+            ? `<div class="side-header"><img src="./img/side_logo.png?v=20261108" alt="" class="logo"><span>声达聆</span></div>`
             : `<div class="side-header"><img src="./img/logo.png" alt="logo" class="logo"></div>`;
 
         let contentHtml = '<div class="side-content">';
