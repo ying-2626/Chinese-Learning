@@ -50,6 +50,16 @@
 6. 注册验证码需要真实 SMTP；或提前为组员建好账号。
 7. 建议安全组关闭公网 8088，只经 nginx 访问后端。
 
+## 线上部署记录（2026-11-08，新服务器）
+
+已部署 `d690d56` 到新服务器 8.133.189.42（Alibaba Cloud Linux 3，root）。用 `http://8.133.189.42/` 访问。
+
+- 前端：`git archive` 的 `webdemo1-1` 覆盖到 `/usr/share/nginx/html`（未删除旧文件）。
+- nginx：站点配置在 `/etc/nginx/conf.d/shengdaling.conf` + `/etc/nginx/shengdaling-site.inc`（不是仓库 `nginx.conf`）；在 inc 中新增 `location = /api/fastgpt/chat/stream`（关闭缓冲，读超时 300s）。
+- 后端：`/home/ubuntu/backend-0.0.1-SNAPSHOT.jar`，systemd `shengdonghanyu`，端口 8088，配置 `/home/ubuntu/shengdonghanyu.env`。本次未执行 SQL。
+- 检查：静态资源 200；未登录访问流式接口返回 JSON 错误（需登录）；四个服务 active。
+- 备份与回滚：`/root/backup-20261108-214201/`（html.tgz、旧 jar、旧 inc）。本机 `.local/rollback-prod.command` 一键回滚；部署脚本 `.local/deploy-prod.command`，只读检查 `.local/server-check.command`。
+
 ## 线上部署记录（2026-11-04）
 
 已部署 `0a8c6ac` 到阿里云服务器 121.43.81.138（Alibaba Cloud Linux 3，2 核 / 1.9 GB）。备案完成前用 `http://121.43.81.138/` 访问。
