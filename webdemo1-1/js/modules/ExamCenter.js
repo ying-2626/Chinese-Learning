@@ -10,7 +10,7 @@
             readyNote: '再完成 2 次全真模考，预估分会更准确。',
             phase: 1,
             sections: [
-                { name: '听后重复', meta: ['10 题'], desc: '听一句话后完整复述，考查语音和语句记忆。', mode: '读句子', practice: '读句子',
+                { name: '听后重复', meta: ['10 题'], desc: '听一句话后完整复述，考查语音和语句记忆。', mode: '读句子', practice: '先听再复述', listen: true,
                   sample: '我每天早上七点起床，然后去公园跑步。' },
                 { name: '看图说话', meta: ['2 题'], desc: '根据图片内容说一段完整的话。', target: 'voice', practice: '数字人陪练' },
                 { name: '回答问题', meta: ['2 题'], desc: '围绕生活话题成段表达自己的看法。', target: 'voice', practice: '数字人陪练' }
@@ -43,6 +43,11 @@
     function practice(section) {
         if (section.target === 'voice') {
             openModule('voice');
+            return;
+        }
+        // 听后重复：先播放示范音、原文先模糊，听完再复述（ToolKit.practice 负责）。
+        if (window.ToolKit?.practice) {
+            window.ToolKit.practice(section.sample, { mode: section.mode, listen: Boolean(section.listen) });
             return;
         }
         openModule('speech-evaluation');

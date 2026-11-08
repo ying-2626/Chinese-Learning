@@ -56,8 +56,9 @@ class SpeechWriterTool {
             ToolKit.el('h3', 'ag-doc-title', title),
             content
         ], [
-            { label: '复制', onClick: button => ToolKit.copy(title + '\n\n' + sections.正文.join('\n'), button) },
-            { label: '练朗读', onClick: () => ToolKit.practice(sections.正文.join('\n')) }
+            { label: '朗读', onClick: button => ToolKit.readAloud(title + '。\n' + sections.正文.join('\n'), button) },
+            { label: '练朗读', onClick: () => ToolKit.practice(sections.正文.join('\n')) },
+            { label: '复制', onClick: button => ToolKit.copy(title + '\n\n' + sections.正文.join('\n'), button) }
         ]);
         return { text, extra: card };
     }

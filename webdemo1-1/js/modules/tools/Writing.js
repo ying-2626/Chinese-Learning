@@ -77,8 +77,9 @@ class WritingTool {
 
     docActions(text) {
         return [
-            { label: '复制', onClick: button => ToolKit.copy(text, button) },
-            { label: '练朗读', onClick: () => ToolKit.practice(text) }
+            { label: '朗读', onClick: button => ToolKit.readAloud(text, button) },
+            { label: '练朗读', onClick: () => ToolKit.practice(text) },
+            { label: '复制', onClick: button => ToolKit.copy(text, button) }
         ];
     }
 

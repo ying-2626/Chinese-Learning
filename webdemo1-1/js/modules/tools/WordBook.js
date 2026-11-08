@@ -90,6 +90,19 @@ class WordBookTool {
         return { type, entry, answer, options: WordBookTool.shuffle([answer, ...others], random) };
     }
 
+    // 学完一组后跟读用：去重，按顺序拼成空格分隔的词串，总字数不超过 30（读汉字模式上限）。
+    static speakingSet(words, limit = 30) {
+        const picked = [];
+        let count = 0;
+        for (const word of new Set(words.filter(Boolean))) {
+            const units = [...word].filter(ch => /[\u3400-\u9fff\uf900-\ufaff]/.test(ch)).length || 1;
+            if (count + units > limit) break;
+            picked.push(word);
+            count += units;
+        }
+        return picked.join(' ');
+    }
+
     static loadBook(id) {
         if (!WordBookTool.books.has(id)) {
             const request = fetch(`data/hsk/hsk-${id}.json`).then(response => {
@@ -607,15 +620,21 @@ class WordBookTool {
                 <p class="wb2-done-streak"><i class="ph-fill ph-fire" aria-hidden="true"></i>连续学习 <b>${state.streak.count}</b> 天${session.best >= 5 ? ` · 最高连对 ${session.best}` : ''}</p>
                 <div class="wb2-done-actions">
                     <button type="button" class="wb2-ghost" data-act="home">返回首页</button>
+                    <button type="button" class="wb2-ghost" data-act="speak"><i class="ph ph-microphone" aria-hidden="true"></i> 跟读这组词</button>
                     <button type="button" class="wb2-continue" data-act="again">再来一组</button>
                 </div>
             </div>`;
         this.stage.querySelector('h3').textContent = `${session.title}完成 · ${headline}`;
         this.stage.querySelector('.wb2-done-sub').textContent = session.fresh ? `今天累计新学 ${this.learnedToday(state)} 个词（目标 ${state.goal} 个）` : '复习能让记忆更牢固';
         const kind = session.kind, rows = session.rows;
+        const spoken = WordBookTool.speakingSet((session.steps || []).map(step => step.entry?.word));
         this.session = null;
         this.root.querySelector('.wb2').classList.remove('wb2-in-lesson');
         this.stage.querySelector('[data-act="home"]').addEventListener('click', () => this.renderHome());
+        // 学完直接去语音测评跟读这一组词（读汉字模式一次最多 30 个字）。
+        const speak = this.stage.querySelector('[data-act="speak"]');
+        speak.hidden = !spoken;
+        speak.addEventListener('click', () => ToolKit.practice(spoken, { mode: '读汉字' }));
         this.stage.querySelector('[data-act="again"]').addEventListener('click', () => {
             if (kind === 'today' || kind === 'unit') this.startToday(rows, this.load().goal);
             else this.startPractice(kind === 'practice' ? 'review' : kind, rows);
@@ -728,11 +747,13 @@ class WordBookTool {
         item.innerHTML = `<span class="wb2-row-word"><b></b><i></i></span><span class="wb2-row-mean"></span>
             <span class="wb2-strength" title="掌握程度" aria-label="掌握程度 ${level} / 4">${[1, 2, 3, 4].map(n => `<i class="${n <= level ? 'wb2-on' : ''}"></i>`).join('')}</span>
             <button type="button" class="wb2-icon" data-act="say" aria-label="发音"><i class="ph ph-speaker-high" aria-hidden="true"></i></button>
+            <button type="button" class="wb2-icon" data-act="speak" aria-label="跟读打分" title="跟读打分"><i class="ph ph-microphone" aria-hidden="true"></i></button>
             <button type="button" class="wb2-icon wb2-star" data-act="star"><i class="ph ph-star" aria-hidden="true"></i></button>`;
         item.querySelector('b').textContent = row.word;
         item.querySelector('.wb2-row-word i').textContent = row.pinyin;
         item.querySelector('.wb2-row-mean').textContent = row.meaning;
         item.querySelector('[data-act="say"]').addEventListener('click', () => this.say(row.word));
+        item.querySelector('[data-act="speak"]').addEventListener('click', () => ToolKit.practice(row.word, { mode: '读汉字' }));
         const star = item.querySelector('[data-act="star"]');
         const sync = () => {
             const saved = ToolKit.hasWord(row.word);

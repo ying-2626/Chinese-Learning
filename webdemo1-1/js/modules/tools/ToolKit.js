@@ -257,16 +257,108 @@ const ToolKit = {
         }
     },
 
-    // Opens 语音测评 in 读段落 mode with the given text, same hand-off as 考试冲刺.
-    practice(text) {
+    // 腾讯口语评测按汉字或英文单词计字数，与 SpeechEvalModule.countUnits 一致。
+    countUnits(text) {
+        return (String(text).match(/[\u3400-\u9fff\uf900-\ufaff]|[A-Za-z0-9']+/g) || []).length;
+    },
+
+    // 选练习模式并把内容控制在该模式的字数上限内（读汉字/读句子 30，读段落 120），超出时按句截取。
+    practicePlan(text, mode) {
+        const clean = String(text || '').replace(/[#*`>]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim();
+        const units = this.countUnits(clean);
+        const chosen = mode || (units <= 4 && !/[，。！？、,.!?\s]/.test(clean) ? '读汉字' : units <= 30 ? '读句子' : '读段落');
+        const limit = chosen === '读段落' ? 120 : 30;
+        if (units <= limit) return { mode: chosen, text: clean, note: '' };
+        let out = '';
+        for (const sentence of clean.match(/[^。！？!?；;\n]+[。！？!?；;]?\n?/g) || [clean]) {
+            if (this.countUnits(out + sentence) > limit) break;
+            out += sentence;
+        }
+        if (!out) {
+            for (const ch of clean) {
+                if (this.countUnits(out + ch) > limit) break;
+                out += ch;
+            }
+        }
+        return { mode: chosen, text: out.trim(), note: `一次最多读 ${limit} 个字，已截取前面一部分；读完可以点「自己输入」粘贴后面的内容。` };
+    },
+
+    // 打开语音测评并填入内容；listen 为 true 时是“听后重复”：先播放示范音、原文先模糊，点文字框才显示。
+    practice(text, { mode, listen = false } = {}) {
+        const plan = this.practicePlan(text, mode);
         document.querySelector('#sidebar .side-footer.speech-evaluation')?.click();
-        const mode = document.querySelector('input[name="group"][value="读段落"]');
-        if (mode && !mode.disabled) mode.checked = true;
+        const radio = document.querySelector(`input[name="group"][value="${plan.mode}"]`);
+        if (radio && !radio.disabled) radio.checked = true;
         const box = document.getElementById('evalText');
         if (box && box.getAttribute('contenteditable') !== 'false') {
-            box.textContent = text;
+            box.textContent = plan.text;
             box.focus();
         }
+        this.listenMode(listen);
+        const status = document.getElementById('recording_status');
+        if (!listen) {
+            if (status) status.textContent = plan.note;
+            return;
+        }
+        // 示范音按钮开始时会清空提示，所以先点示范再写提示。
+        setTimeout(() => {
+            document.getElementById('practice_demo')?.click();
+            if (status) status.textContent = '听后重复：先听一遍（可点「听示范」再听），再按「开始录音」复述；点文字框可以看原文。';
+        }, 300);
+    },
+
+    listenMode(on) {
+        const panel = document.getElementById('speech-evaluation');
+        const box = document.getElementById('evalText');
+        if (!panel || !box) return;
+        panel.classList.toggle('eval-listen', on);
+        if (!this.listenBound) {
+            this.listenBound = true;
+            const off = () => panel.classList.remove('eval-listen');
+            box.addEventListener('click', off);
+            ['practice_next', 'practice_custom'].forEach(id => document.getElementById(id)?.addEventListener('click', off));
+            document.querySelectorAll('input[name="group"], .practice-levels button').forEach(el => el.addEventListener('click', off));
+        }
+    },
+
+    // 朗读较长的文字（范文、短文、演讲稿）：服务器语音合成，失败时用浏览器朗读；再点同一个按钮停止。
+    readAloud(text, button) {
+        if (typeof FeedbackSpeech === 'undefined') return;
+        this.reader = this.reader || new FeedbackSpeech();
+        if (!this.readerBound) {
+            this.readerBound = true;
+            document.addEventListener('click', event => {
+                if (event.target.closest?.('[data-module], .workspace-back, .ag-new, .ag-sessions')) this.stopReading();
+            });
+        }
+        const same = this.readerButton === button && this.reader.isReading();
+        this.stopReading();
+        if (same) return;
+        this.readerButton = button || null;
+        if (button) {
+            button.dataset.label = button.dataset.label || button.textContent;
+            button.textContent = '加载中…';
+        }
+        try {
+            this.reader.speak(text, {
+                rate: 1,
+                onStart: () => { if (this.readerButton === button && button) button.textContent = '停止朗读'; },
+                onEnd: () => this.resetReadButton(button),
+                onError: () => this.resetReadButton(button)
+            });
+        } catch (_) {
+            this.resetReadButton(button);
+        }
+    },
+
+    stopReading() {
+        this.reader?.stop();
+        this.resetReadButton(this.readerButton);
+    },
+
+    resetReadButton(button) {
+        if (button && button.dataset.label) button.textContent = button.dataset.label;
+        if (this.readerButton === button) this.readerButton = null;
     },
 
     // 智能体对话里的卡片：标题行 + 内容 + 底部按钮（[{ label, onClick }]），只有一层边框。

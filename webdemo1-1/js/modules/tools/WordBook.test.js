@@ -56,3 +56,10 @@ test('strength shows how well a word is known', () => {
     assert.equal(WordBookTool.strength({ box: 1 }), 1);
     assert.equal(WordBookTool.strength({ box: WordBookTool.INTERVALS.length - 1 }), 4);
 });
+
+test('speakingSet dedupes words and stays within the 30-character limit', () => {
+    assert.equal(WordBookTool.speakingSet(['你好', '你好', '学习', null]), '你好 学习');
+    const many = Array.from({ length: 20 }, (_, i) => '词' + String.fromCharCode(0x4e00 + i));
+    const set = WordBookTool.speakingSet(many);
+    assert.equal(set.replace(/\s/g, '').length, 30);
+});

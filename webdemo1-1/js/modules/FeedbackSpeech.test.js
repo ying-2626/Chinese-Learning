@@ -117,3 +117,77 @@ test('clamps unsafe speech rates to the supported product range', () => {
     speech.speak('快一点。', { rate: 4 });
     assert.equal(synth.spoken[1].rate, 1.2);
 });
+
+class FakeAudio {
+    constructor(url) {
+        this.url = url;
+        this.playbackRate = 1;
+        this.paused = false;
+        FakeAudio.created.push(this);
+    }
+    play() { return Promise.resolve(); }
+    pause() { this.paused = true; }
+}
+FakeAudio.created = [];
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('uses server speech in chunks, prefetches the next chunk and finishes once', async () => {
+    FakeAudio.created = [];
+    const fetched = [];
+    const speech = new FeedbackSpeech({
+        synth: makeSynth(), Utterance: FakeUtterance, Audio: FakeAudio,
+        fetchAudio: async (text) => { fetched.push(text); return 'blob:' + fetched.length; },
+    });
+    let starts = 0;
+    let ends = 0;
+    const long = '这是一句比较长的反馈。'.repeat(20);
+    speech.speak(long, { rate: 0.85, onStart: () => { starts += 1; }, onEnd: () => { ends += 1; } });
+    await tick(); await tick();
+
+    assert.ok(fetched.length >= 2, 'second chunk is prefetched while the first plays');
+    assert.ok(fetched.every(chunk => chunk.length <= 150));
+    assert.equal(fetched.join(''), long);
+    assert.equal(FakeAudio.created[0].playbackRate, 0.85);
+    assert.equal(starts, 1);
+
+    while (speech.isReading()) {
+        FakeAudio.created[FakeAudio.created.length - 1].onended();
+        await tick(); await tick();
+    }
+    assert.equal(ends, 1);
+    assert.equal(starts, 1);
+});
+
+test('falls back to browser speech when the server fails before playback starts', async () => {
+    const synth = makeSynth();
+    const speech = new FeedbackSpeech({
+        synth, Utterance: FakeUtterance, Audio: FakeAudio,
+        fetchAudio: async () => { throw new Error('503'); },
+    });
+    let errors = 0;
+    speech.speak('第一句。第二句。', { onError: () => { errors += 1; } });
+    await tick(); await tick();
+
+    assert.equal(synth.spoken.length, 1);
+    assert.equal(synth.spoken[0].text, '第一句。');
+    assert.equal(errors, 0);
+});
+
+test('stop pauses server audio and ignores its later end event', async () => {
+    FakeAudio.created = [];
+    const speech = new FeedbackSpeech({ synth: null, Utterance: null, Audio: FakeAudio, fetchAudio: async () => 'blob:1' });
+    let ends = 0;
+    speech.speak('一句话。', { onEnd: () => { ends += 1; } });
+    await tick(); await tick();
+    const audio = FakeAudio.created[0];
+    speech.stop();
+    assert.equal(audio.paused, true);
+    assert.equal(audio.onended, null);
+    assert.equal(speech.isReading(), false);
+    assert.equal(ends, 0);
+});
+
+test('chunk joins short sentences and splits very long ones', () => {
+    assert.deepEqual(FeedbackSpeech.chunk(['一。', '二。'], 10), ['一。二。']);
+    assert.deepEqual(FeedbackSpeech.chunk(['一二三四五六'], 4), ['一二三四', '五六']);
+});

@@ -80,3 +80,21 @@
 @media (prefers-reduced-transparency: reduce) {
   .ui-workspace .recording-capsule { background: #edf3fd; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* ---- 2026-11-08：语音测评细节 ---- */
+/* 读汉字：只有一两个字时放大居中，拼音也放在中间，避免单个字缩在大框角落里 */
+.ui-workspace #speech-evaluation:has(input[value="读汉字"]:checked) #evalText {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px;
+  min-height: 200px; text-align: center; font-family: "Songti SC", "STSong", "Noto Serif SC", serif; font-size: 44px !important; line-height: 1.5; letter-spacing: .04em;
+}
+.ui-workspace #speech-evaluation:has(input[value="读汉字"]:checked) #evalText:empty { font-family: inherit; font-size: 18px !important; }
+.ui-workspace #speech-evaluation:has(input[value="读汉字"]:checked) #evalText .eval-word { font-size: 1em; }
+.ui-workspace #speech-evaluation:has(input[value="读汉字"]:checked) .eval-pinyin { text-align: center; font-size: 18px; letter-spacing: .06em; }
+
+/* 听后重复：原文先模糊，点文字框显示 */
+.ui-workspace #speech-evaluation.eval-listen #evalText { filter: blur(9px); cursor: pointer; user-select: none; transition: filter .3s; }
+.ui-workspace #speech-evaluation.eval-listen .eval-pinyin { visibility: hidden; }
+
+/* 改进建议：只读文字不再显示拖拽手柄；语速选择与按钮同一尺寸 */
+.ui-workspace #result_output .suggestion-box { resize: none !important; outline: none; cursor: default; }
+.ui-workspace .feedback-panel select { padding: 5px 26px 5px 10px; font: inherit; font-size: 12.5px; line-height: 1.4; }

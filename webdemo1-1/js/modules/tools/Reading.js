@@ -138,6 +138,7 @@ class ReadingTool {
         }
         const text = article.body.join('\n');
         const card = ToolKit.card('rd-card', parts, [
+            { label: '朗读', onClick: button => ToolKit.readAloud(`${article.title}。\n${text}`, button) },
             { label: '练朗读', onClick: () => ToolKit.practice(text) },
             { label: '复制', onClick: button => ToolKit.copy(`${article.title}\n\n${text}`, button) },
             ...(article.questions.length ? [{ label: '我来回答问题', onClick: () => { this.chat.input.value = '我的答案：\n1. '; this.chat.fit(); this.chat.input.focus(); } }] : [])

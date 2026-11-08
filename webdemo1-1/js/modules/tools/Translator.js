@@ -102,7 +102,7 @@ class TranslatorTool {
             const act = event.target.closest('[data-act]')?.dataset.act;
             if (act === 'copy') ToolKit.copy(this.result.textContent, event.target.closest('button'));
             if (act === 'practice') ToolKit.practice(this.result.textContent);
-            if (act === 'say') ToolKit.speak(this.result.textContent.slice(0, 120)).catch(error => ToolKit.showError(root.querySelector('.tr2-actions .tl-status'), error));
+            if (act === 'say') ToolKit.readAloud(this.result.textContent);
         });
         $('[data-act="save-all"]').addEventListener('click', () => this.saveAll());
         document.addEventListener('wordbook:change', () => this.syncStars());
