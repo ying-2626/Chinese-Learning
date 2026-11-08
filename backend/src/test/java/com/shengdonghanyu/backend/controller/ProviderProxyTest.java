@@ -64,6 +64,18 @@ class ProviderProxyTest {
         upstream.verify();
     }
 
+    @Test
+    void speechUrlSignsRawTextAndEncodesOnlyTheUrl() throws Exception {
+        String url=TencentSoeProxyController.signedUrl("1300000000","AKIDtest","secretKey123",1,1.0,"{::cmd{F_TDET=true}}你好 世界",1700000000L,42,"voice-1");
+        String raw="soe.cloud.tencent.com/soe/api/1300000000?eval_mode=1&expired=1700086400&nonce=42&ref_text={::cmd{F_TDET=true}}你好 世界&score_coeff=1.0&secretid=AKIDtest&server_engine_type=16k_zh&text_mode=0&timestamp=1700000000&voice_format=1&voice_id=voice-1";
+        javax.crypto.Mac mac=javax.crypto.Mac.getInstance("HmacSHA1");
+        mac.init(new javax.crypto.spec.SecretKeySpec("secretKey123".getBytes(java.nio.charset.StandardCharsets.UTF_8),"HmacSHA1"));
+        String expected=java.util.Base64.getEncoder().encodeToString(mac.doFinal(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertTrue(url.startsWith("wss://soe.cloud.tencent.com/soe/api/1300000000?eval_mode=1&"));
+        assertTrue(url.contains("&ref_text=%7B%3A%3Acmd%7BF_TDET%3Dtrue%7D%7D%E4%BD%A0%E5%A5%BD+%E4%B8%96%E7%95%8C&"));
+        assertTrue(url.endsWith("&signature="+java.net.URLEncoder.encode(expected,java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     @Test void speechEvaluationRejectsTextOverTheModeLimitBeforeSigning() {
         for (String field:new String[]{"appId","secretId","secretKey"}) ReflectionTestUtils.setField(speech,field,"unit-test");
         TencentSoeProxyController.SoeWebSocketRequest sentence=new TencentSoeProxyController.SoeWebSocketRequest();

@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -93,42 +94,37 @@ public class TencentSoeProxyController {
      */
     private String generateWebSocketUrl(SoeWebSocketRequest request)
             throws NoSuchAlgorithmException, InvalidKeyException {
-
         long timestamp = System.currentTimeMillis() / 1000;
-        long expired = timestamp + EXPIRE_SECONDS;
         int nonce = (int) (Math.random() * 1000000000);
-        String voiceId = UUID.randomUUID().toString();
-
         // 构建声调评测标识
         String refText = "{::cmd{F_TDET=true}}" + request.getRefText();
+        return signedUrl(appId, secretId, secretKey, request.getEvalMode(), request.getScoreCoeff(), refText,
+                timestamp, nonce, UUID.randomUUID().toString());
+    }
 
-        // 构建参数字符串（按字典序排序）
-        String params = String.format(
-                "eval_mode=%d&expired=%d&nonce=%d&ref_text=%s&score_coeff=%.1f&secretid=%s&server_engine_type=%s&text_mode=0&timestamp=%d&voice_format=1&voice_id=%s",
-                request.getEvalMode(),
-                expired,
-                nonce,
-                URLEncoder.encode(refText, StandardCharsets.UTF_8),
-                request.getScoreCoeff(),
-                secretId,
-                SERVER_ENGINE_TYPE,
-                timestamp,
-                voiceId);
+    /**
+     * 按腾讯口语评测（新版）的规则签名：参数按字典序拼接，签名原文使用参数的原始值（不做 URL 编码），
+     * 只有放进连接地址时才对 ref_text 和 signature 做 URL 编码。若签名原文用编码后的 ref_text，中文文本会返回 4002 签名错误。
+     */
+    static String signedUrl(String appId, String secretId, String secretKey, int evalMode, double scoreCoeff,
+                            String refText, long timestamp, int nonce, String voiceId)
+            throws NoSuchAlgorithmException, InvalidKeyException {
+        String query = "eval_mode=%d&expired=%d&nonce=%d&ref_text=%s&score_coeff=%s&secretid=%s"
+                + "&server_engine_type=%s&text_mode=0&timestamp=%d&voice_format=1&voice_id=%s";
+        long expired = timestamp + EXPIRE_SECONDS;
+        String coeff = String.format(Locale.ROOT, "%.1f", scoreCoeff);
+        String signParams = String.format(query, evalMode, expired, nonce, refText, coeff, secretId,
+                SERVER_ENGINE_TYPE, timestamp, voiceId);
+        String urlParams = String.format(query, evalMode, expired, nonce,
+                URLEncoder.encode(refText, StandardCharsets.UTF_8), coeff, secretId, SERVER_ENGINE_TYPE, timestamp, voiceId);
 
-        // 构建签名字符串
-        String signatureString = String.format("soe.cloud.tencent.com/soe/api/%s?%s", appId, params);
-
-        // 计算 HMAC-SHA1 签名
         Mac mac = Mac.getInstance("HmacSHA1");
-        SecretKeySpec secretKeySpec = new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA1");
-        mac.init(secretKeySpec);
-        byte[] signatureBytes = mac.doFinal(signatureString.getBytes(StandardCharsets.UTF_8));
-        String signature = Base64.getEncoder().encodeToString(signatureBytes);
-        String encodedSignature = URLEncoder.encode(signature, StandardCharsets.UTF_8);
+        mac.init(new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), "HmacSHA1"));
+        String signatureString = String.format("soe.cloud.tencent.com/soe/api/%s?%s", appId, signParams);
+        String signature = Base64.getEncoder().encodeToString(mac.doFinal(signatureString.getBytes(StandardCharsets.UTF_8)));
 
-        // 构建完整的 WebSocket URL
         return String.format("wss://soe.cloud.tencent.com/soe/api/%s?%s&signature=%s",
-                appId, params, encodedSignature);
+                appId, urlParams, URLEncoder.encode(signature, StandardCharsets.UTF_8));
     }
 
     /**
