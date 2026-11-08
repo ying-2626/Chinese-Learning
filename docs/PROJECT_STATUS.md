@@ -60,6 +60,15 @@
 - 检查：静态资源 200；未登录访问流式接口返回 JSON 错误（需登录）；四个服务 active。
 - 备份与回滚：`/root/backup-20261108-214201/`（html.tgz、旧 jar、旧 inc）。本机 `.local/rollback-prod.command` 一键回滚；部署脚本 `.local/deploy-prod.command`，只读检查 `.local/server-check.command`。
 
+### HTTPS（2026-11-08 晚，备案前临时方案）
+
+备案未下来、不能用域名，为了让浏览器允许麦克风（语音测评、练朗读），给 IP 配了 Let's Encrypt **IP 地址证书**：`https://8.133.189.42/`，http 照常可用。
+
+- certbot 5.9 装在独立环境 `/opt/certbot`（Python 3.11），webroot 验证走 `/var/www/certbot`；账号未留邮箱。
+- 证书 `/etc/letsencrypt/live/8.133.189.42/`，shortlived 配置，**6 天有效**；`renew_before_expiry = 2 days`，`/etc/cron.d/certbot-ip` 每天 03:17、15:17 检查并 reload nginx，日志 `/var/log/certbot-renew.log`。续期演练已通过（certbot 非交互续期自带最长约 8 分钟的随机等待，属正常）。
+- nginx 新增 `/etc/nginx/conf.d/shengdaling-ssl.conf`（443，复用 `shengdaling-site.inc`）。安全组 443 已放行。备份 `/root/backup-https-20261108-220325/`。
+- 备案下来、切到域名后：给域名申请正常证书，并评估是否保留 IP 证书。
+
 ## 线上部署记录（2026-11-04）
 
 已部署 `0a8c6ac` 到阿里云服务器 121.43.81.138（Alibaba Cloud Linux 3，2 核 / 1.9 GB）。备案完成前用 `http://121.43.81.138/` 访问。
