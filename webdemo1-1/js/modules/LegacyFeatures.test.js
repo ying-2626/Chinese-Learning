@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const LegacyContent = require('./LegacyContent.js');
 const Chatbot = require('./Chatbot.js');
+const { ChatServerStore } = Chatbot;
 const CustomLearning = require('./CustomLearning.js');
 const History = require('./History.js');
 const SpeechEval = require('./SpeechEval.js');
@@ -23,18 +24,6 @@ function deferred() {
     const promise = new Promise(done => { resolve = done; });
     return {promise,resolve};
 }
-function chatFixture() {
-    const chat = Object.create(Chatbot.prototype);
-    Object.assign(chat, {
-        inputEl:{value:'你好',focus() {}}, statusEl:{textContent:''}, messagesContainer:{replaceChildren() {}},
-        sending:false, loadingMessages:false, currentSessionId:7, currentChatId:'chat-7', history:[],
-        sessions:[{id:7,title:'已有对话',chatId:'chat-7'}], appended:[], errors:[],
-        updateControls(){}, renderSessionList(){},
-        appendMessage(role,content) { const item={role,content}; this.appended.push(item); return {remove(){item.removed=true;}}; },
-        showError(error) { this.errors.push(error); }
-    });
-    return chat;
-}
 test('HTTP success with a failed business code must not mark a score as saved', async () => {
     global.axios = async () => ({data:{code:1013,message:'登录已过期'}});
     await assert.rejects(ScoreService.createScoreAction({totalScore:80}), error => error.code === 1013);
@@ -45,74 +34,6 @@ test('unauthenticated score request stops before the network and malformed recor
     store.set('user_info',JSON.stringify({id:7,sessionId:'test'}));
     global.axios = async () => ({data:{code:0,result:{unexpected:true}}});
     await assert.rejects(ScoreService.findCurrentUserScoreActions(), /格式异常/);
-});
-test('a failed session create preserves input and never displays a saved message', async () => {
-    const chat = chatFixture(); chat.currentSessionId = null;
-    const calls = [];
-    chat.request = async path => { calls.push(path); throw new Error('连接失败'); };
-    await chat.sendMessage();
-    assert.deepEqual(calls,['/chat/sessions']);
-    assert.equal(chat.inputEl.value,'你好');
-    assert.equal(chat.appended.length,0);
-    assert.match(chat.errors[0].message,/连接失败/);
-    assert.equal(chat.sending,false);
-});
-test('a failed user-message save never invokes the provider', async () => {
-    const chat = chatFixture(); const calls=[];
-    chat.request = async path => { calls.push(path); throw new Error('保存失败'); };
-    await chat.sendMessage();
-    assert.deepEqual(calls,['/chat/sessions/7/messages']);
-    assert.equal(chat.inputEl.value,'你好');
-    assert.equal(chat.appended.length,0);
-});
-test('in-flight conversation cannot switch and both messages persist to the captured session', async () => {
-    const chat = chatFixture(); const provider = deferred(); const calls=[];
-    chat.request = async (path,method,data) => {
-        calls.push({path,method,data});
-        if (path.startsWith('/api/')) return provider.promise;
-        return {id:12};
-    };
-    const sending = chat.sendMessage();
-    await Promise.resolve(); await Promise.resolve();
-    await chat.switchSession(99);
-    assert.equal(chat.currentSessionId,7);
-    provider.resolve({choices:[{message:{content:'你好！'}}]});
-    await sending;
-    const writes=calls.filter(call=>call.path.endsWith('/messages'));
-    assert.deepEqual(writes.map(call=>[call.path,call.data.role]),[
-        ['/chat/sessions/7/messages','user'],['/chat/sessions/7/messages','assistant']
-    ]);
-    assert.equal(chat.errors.length,0);
-});
-test('provider and persistence failures are explicit instead of fabricated assistant success', async () => {
-    const chat = chatFixture();
-    chat.request = async path => {
-        if (path.startsWith('/api/')) throw new Error('FastGPT 未配置');
-        return {id:1};
-    };
-    await chat.sendMessage();
-    assert.match(chat.errors[0].message,/消息已保存，回复失败.*未配置/);
-    const other = chatFixture();
-    other.request = async (path,method,data) => {
-        if (path.startsWith('/api/')) return {choices:[{message:{content:'答复'}}]};
-        if (data.role === 'assistant') throw new Error('数据库断开');
-        return {id:1};
-    };
-    await other.sendMessage();
-    assert.match(other.errors[0].message,/回复已生成，但对话保存未完成/);
-});
-test('Enter respects IME composition and Shift+Enter', () => {
-    const handlers={}; let sends=0;
-    const chat=Object.create(Chatbot.prototype);
-    Object.assign(chat,{container:{querySelector:()=>({addEventListener(){}})}, inputEl:{addEventListener:(name,fn)=>handlers[name]=fn},newBtn:{addEventListener(){}},updateControls(){},sendMessage(){sends++;}});
-    chat.bindEvents();
-    const event={key:'Enter',preventDefault(){}};
-    handlers.keydown({...event,isComposing:true});
-    handlers.keydown({...event,shiftKey:true});
-    handlers.keydown({...event,keyCode:229});
-    assert.equal(sends,0);
-    handlers.keydown(event);
-    assert.equal(sends,1);
 });
 test('reports persist per user and discard provider results if the account changes', async () => {
     const learning=Object.create(CustomLearning.prototype);
@@ -164,93 +85,6 @@ test('plain text fallback escapes stored and generated HTML', () => {
     assert.equal(LegacyContent.markdown('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
     assert.equal(LegacyContent.safeUrl('javascript:alert(1)'),'');
     assert.equal(LegacyContent.isAuthError(new Error('Network Error')),false);
-});
-
-function chatControlsFixture() {
-    const element = () => ({
-        children: [], textContent: '',
-        append(child) { this.children.push(child); },
-        replaceChildren() { this.children = []; },
-        addEventListener() {}, querySelectorAll() { return []; }
-    });
-    global.document = {createElement: element};
-    const chat = chatFixture();
-    Object.assign(chat, {
-        statusEl: element(), sessionListEl: element(), sendBtnEl: {}, newBtn: {}, sendIcon: {},
-        updateControls: Chatbot.prototype.updateControls, showError: Chatbot.prototype.showError
-    });
-    return chat;
-}
-
-test('guest chat loads no sessions and uses the existing login entry', async () => {
-    store.delete('user_info');
-    const chat = chatControlsFixture();
-    let requests = 0;
-    chat.request = async () => { requests++; throw new Error('502'); };
-    await chat.loadSessions();
-    await chat.sendMessage();
-    assert.equal(requests, 0);
-    assert.equal(chat.inputEl.value, '你好');
-    assert.equal(chat.sendBtnEl.disabled, true);
-    assert.equal(chat.newBtn.disabled, true);
-    assert.equal(chat.statusEl.children.at(-1).href, 'login.html');
-    assert.match(chat.statusEl.children[0].textContent, /请先登录/);
-});
-
-test('expired chat session shows login and disables sending instead of retrying with stale credentials', async () => {
-    const chat = chatControlsFixture();
-    global.axios = async () => ({data:{code:2004,message:'登录已过期'}});
-    await chat.loadSessions();
-    assert.equal(chat.authRequired, true);
-    assert.equal(chat.sendBtnEl.disabled, true);
-    assert.equal(chat.newBtn.disabled, true);
-    assert.equal(chat.statusEl.children.at(-1).href, 'login.html');
-});
-
-test('provider failure keeps the chat draft and never invents an answer', async () => {
-    const chat = chatFixture();
-    chat.request = async path => {
-        if (path.startsWith('/api/')) throw new Error('服务未配置');
-        return {id: 1};
-    };
-    await chat.sendMessage();
-    assert.equal(chat.inputEl.value, '你好');
-    assert.equal(chat.appended.filter(item => item.role === 'assistant' && !item.removed).length, 0);
-    assert.match(chat.errors[0].message, /消息已保存，回复失败/);
-});
-
-test('successful chat clears the draft only after both messages have persisted', async () => {
-    const chat = chatFixture();
-    chat.request = async (path, method, data) => {
-        assert.equal(chat.inputEl.value, '你好');
-        if (path.startsWith('/api/')) return {choices:[{message:{content:'答复'}}]};
-        return {id: 1};
-    };
-    await chat.sendMessage();
-    assert.equal(chat.inputEl.value, '');
-    const failed = chatFixture();
-    failed.request = async (path, method, data) => {
-        if (path.startsWith('/api/')) return {choices:[{message:{content:'答复'}}]};
-        if (data.role === 'assistant') throw new Error('保存失败');
-        return {id:1};
-    };
-    await failed.sendMessage();
-    assert.equal(failed.inputEl.value, '你好');
-});
-
-test('chat sends the tutor persona and recent history because the model keeps no memory', async () => {
-    const chat = chatFixture();
-    chat.history = Array.from({length: 20}, (_, i) => ({role: i % 2 ? 'assistant' : 'user', content: '旧消息' + i}));
-    let sent;
-    chat.request = async (path, method, data) => {
-        if (path.startsWith('/api/')) { sent = data.messages; return {choices:[{message:{content:'答复'}}]}; }
-        return {id: 1};
-    };
-    await chat.sendMessage();
-    assert.equal(sent[0].role, 'system');
-    assert.deepEqual(sent.slice(1, -1), chat.history.slice(-14, -2));
-    assert.deepEqual(sent.at(-1), {role:'user', content:'你好'});
-    assert.deepEqual(chat.history.slice(-2), [{role:'user', content:'你好'}, {role:'assistant', content:'答复'}]);
 });
 
 function speechSaveFixture() {
@@ -342,4 +176,95 @@ test('recording button exposes actual lifecycle states to the motion layer', () 
         assert.equal(speech.btnControl.dataset.state, state);
         assert.equal(speech.btnControl.disabled, disabled);
     }
+});
+
+// ---------- AI 对话：服务器会话存储（界面由 AgentChat 负责） ----------
+
+function fakeServer(handler = () => ({})) {
+    const calls = [];
+    const request = async (path, method = 'get', data) => { calls.push([method, path, data]); return handler(path, method, data); };
+    return { calls, store: new ChatServerStore(request) };
+}
+
+test('a new chat is created on the server only when a round finishes, then question, answer and title are written in order', async () => {
+    const { calls, store } = fakeServer((path, method) => (method === 'post' && path === '/chat/sessions' ? { id: 31, chatId: 'c-31', title: '你好吗' } : {}));
+    const session = { id: 's1', title: '你好吗', custom: false, messages: [] };
+    await store.commit(session, [{ role: 'user', content: '你好吗', text: '你好吗' }, { role: 'assistant', content: '我很好。', partial: false }]);
+    assert.deepEqual(calls, [
+        ['post', '/chat/sessions', { title: '你好吗' }],
+        ['post', '/chat/sessions/31/messages', { role: 'user', content: '你好吗' }],
+        ['post', '/chat/sessions/31/messages', { role: 'assistant', content: '我很好。' }]
+    ]);
+    assert.deepEqual(session.remote, { id: 31, chatId: 'c-31' });
+    session.title = '改过的名字';
+    await store.rename(session);
+    assert.deepEqual(calls.at(-1), ['put', '/chat/sessions/31', { title: '改过的名字' }]);
+});
+
+test('server writes are queued so the next round never overtakes the previous one', async () => {
+    const slow = deferred();
+    const { calls, store } = fakeServer((path, method, data) => (data?.content === '第一问' ? slow.promise : {}));
+    const session = { id: 's1', title: 't', remote: { id: 5 }, remoteTitle: 't', messages: [] };
+    const first = store.commit(session, [{ role: 'user', content: '第一问' }, { role: 'assistant', content: '第一答' }]);
+    const second = store.commit(session, [{ role: 'user', content: '第二问' }]);
+    await Promise.resolve(); await Promise.resolve();
+    assert.deepEqual(calls.map(call => call[2]?.content), ['第一问']);
+    slow.resolve({});
+    await first; await second;
+    assert.deepEqual(calls.map(call => call[2]?.content), ['第一问', '第一答', '第二问']);
+});
+
+test('a failed session create writes no messages, and a later round still creates the session', async () => {
+    let fail = true;
+    const { calls, store } = fakeServer((path, method) => {
+        if (path === '/chat/sessions' && method === 'post') { if (fail) throw new Error('连接失败'); return { id: 9, chatId: 'c-9' }; }
+        return {};
+    });
+    const session = { id: 's1', title: '问题', messages: [] };
+    await assert.rejects(store.commit(session, [{ role: 'user', content: '问题' }]), /连接失败/);
+    assert.equal(calls.filter(call => call[1].endsWith('/messages')).length, 0);
+    assert.equal(session.remote, undefined);
+    fail = false;
+    await store.commit(session, [{ role: 'user', content: '问题' }]);
+    assert.deepEqual(calls.at(-1), ['post', '/chat/sessions/9/messages', { role: 'user', content: '问题' }]);
+});
+
+test('server sessions keep their titles, accept array timestamps, and load only user and assistant text', async () => {
+    const { store } = fakeServer(path => {
+        if (path === '/chat/sessions') return [{ id: 3, chatId: 'c-3', title: '旧对话', updateTime: [2026, 11, 8, 20, 5, 0] }, { id: 4, title: '', updateTime: '2026-11-07T10:00:00' }, null];
+        return [{ role: 'user', content: '你好' }, { role: 'system', content: '人设' }, { role: 'assistant', content: '你好！' }, { role: 'assistant', content: null }];
+    });
+    const sessions = await store.load();
+    assert.deepEqual(sessions.map(item => [item.id, item.title, item.custom, item.messages]), [['r3', '旧对话', true, null], ['r4', '新对话', true, null]]);
+    assert.equal(sessions[0].updatedAt, new Date(2026, 10, 8, 20, 5, 0).getTime());
+    assert.deepEqual(await store.messages(sessions[0]), [{ role: 'user', content: '你好', text: '你好' }, { role: 'assistant', content: '你好！' }]);
+    const broken = fakeServer(() => ({ unexpected: true })).store;
+    await assert.rejects(broken.load(), /格式异常/);
+});
+
+test('deleting or renaming a chat that never reached the server makes no request', async () => {
+    const { calls, store } = fakeServer();
+    await store.remove({ id: 's1', title: 'x' });
+    await store.rename({ id: 's1', title: 'x' });
+    assert.equal(calls.length, 0);
+    await store.remove({ id: 'r8', remote: { id: 8 } });
+    assert.deepEqual(calls, [['delete', '/chat/sessions/8', undefined]]);
+});
+
+test('guest AI chat asks for login before any network request', async () => {
+    store.delete('user_info');
+    const chatStore = new ChatServerStore((path, method, data) => Chatbot.prototype.request.call({}, path, method, data));
+    await assert.rejects(chatStore.load(), error => error.code === 1013 && /请先登录/.test(error.message));
+    store.set('user_info', JSON.stringify({ id: 7, sessionId: 'expired' }));
+    global.axios = async () => ({ data: { code: 2004, message: '登录已过期' } });
+    await assert.rejects(chatStore.load(), error => LegacyContent.isAuthError(error));
+});
+
+test('AI chat answers are rendered through the escaping markdown helper and keep the tutor persona', () => {
+    global.document = { createElement: () => ({ className: '', innerHTML: '' }) };
+    const { text, extra } = Chatbot.receive('<img src=x onerror=alert(1)>');
+    assert.equal(text, '');
+    assert.equal(extra.className, 'ag-markdown');
+    assert.equal(extra.innerHTML, '&lt;img src=x onerror=alert(1)&gt;');
+    assert.match(Chatbot.SYSTEM, /中文学习助手/);
 });

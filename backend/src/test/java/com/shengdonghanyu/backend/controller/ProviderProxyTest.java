@@ -9,9 +9,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -94,6 +105,26 @@ class ProviderProxyTest {
         upstream.verify();
     }
 
+    @Test void overlongConversationExplainsTheLimitInsteadOfBlameRequestFormat() {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        String huge="x".repeat(FastGptProxyController.MAX_TOTAL_CHARS+1);
+        Result tooLong=fast.chatCompletions("{\"messages\":[{\"role\":\"user\",\"content\":\""+huge+"\"}]}");
+        assertNotEquals(0,tooLong.getCode());
+        assertTrue(tooLong.getMessage().contains("内容过长"),tooLong.getMessage());
+        assertTrue(tooLong.getMessage().contains(String.valueOf(FastGptProxyController.MAX_TOTAL_CHARS)),tooLong.getMessage());
+        upstream.verify();
+    }
+
+    @Test void tooManyMessagesExplainsTheLimitInsteadOfBlameRequestFormat() {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        String many="{\"messages\":["+ "{\"role\":\"user\",\"content\":\"x\"},".repeat(FastGptProxyController.MAX_MESSAGES)
+                + "{\"role\":\"user\",\"content\":\"x\"}]}";
+        Result tooMany=fast.chatCompletions(many);
+        assertNotEquals(0,tooMany.getCode());
+        assertTrue(tooMany.getMessage().contains("最多 "+FastGptProxyController.MAX_MESSAGES),tooMany.getMessage());
+        upstream.verify();
+    }
+
     @Test void upstreamErrorAndEmptySuccessfulBodyNeverBecomeSuccessfulAssistantAnswers() {
         ReflectionTestUtils.setField(fast,"apiKey","Bearer unit-test-key");
         upstream.expect(requestTo("https://provider.invalid/chat")).andExpect(header("Authorization","Bearer unit-test-key"))
@@ -108,5 +139,130 @@ class ProviderProxyTest {
         ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
         assertNotEquals(0,fast.chatCompletions(request.replace("false","true")).getCode());
         upstream.verify();
+    }
+
+    // ---------- 流式接口 ----------
+
+    /** 记录 relay 发出的内容。 */
+    static class ListSink implements FastGptProxyController.StreamSink {
+        final List<String> deltas=new ArrayList<>(); boolean done, queued, started; String error;
+        public void queued(){ queued=true; }
+        public void started(){ started=true; }
+        public void delta(String text){ deltas.add(text); }
+        public void done(){ done=true; }
+        public void error(String message){ error=message; }
+    }
+
+    /** 本地假上游：按给定状态码和正文回应，并记下收到的请求。 */
+    static HttpServer fakeProvider(int status,String body,AtomicReference<String> seenBody,AtomicReference<String> seenAuth) throws Exception {
+        HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/chat",exchange->{
+            try (InputStream in=exchange.getRequestBody()) { if (seenBody!=null) seenBody.set(new String(in.readAllBytes(),StandardCharsets.UTF_8)); }
+            if (seenAuth!=null) seenAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] bytes=body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type","text/event-stream");
+            exchange.sendResponseHeaders(status,bytes.length);
+            try (OutputStream out=exchange.getResponseBody()) { out.write(bytes); }
+        });
+        server.start();
+        return server;
+    }
+
+    String url(HttpServer server){ return "http://127.0.0.1:"+server.getAddress().getPort()+"/chat"; }
+
+    @Test void streamRejectsMissingAuthenticationAsJsonWithoutOpeningAStream() throws Exception {
+        when(sessions.getUserId()).thenThrow(new MyException(EnumExceptionType.NEED_SESSION_ID));
+        MockHttpServletResponse response=new MockHttpServletResponse();
+        assertNull(fast.chatStream(request,response));
+        assertTrue(response.getContentType().startsWith("application/json"));
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("\"code\":2003"));
+    }
+
+    @Test void streamChecksLimitsBeforeCallingTheProvider() throws Exception {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        String many="{\"stream\":true,\"messages\":["+ "{\"role\":\"user\",\"content\":\"x\"},".repeat(FastGptProxyController.MAX_MESSAGES)
+                + "{\"role\":\"user\",\"content\":\"x\"}]}";
+        MockHttpServletResponse response=new MockHttpServletResponse();
+        assertNull(fast.chatStream(many,response));
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("最多 "+FastGptProxyController.MAX_MESSAGES));
+        MockHttpServletResponse unconfigured=new MockHttpServletResponse();
+        ReflectionTestUtils.setField(fast,"apiKey","");
+        assertNull(fast.chatStream(request,unconfigured));
+        assertTrue(unconfigured.getContentAsString(StandardCharsets.UTF_8).contains("尚未配置"));
+    }
+
+    @Test @SuppressWarnings("unchecked") void aUserCanQueueAtMostThreeStreamsBeforeBeingAskedToWait() throws Exception {
+        ReflectionTestUtils.setField(fast,"apiKey","unit-test-key");
+        ((java.util.Map<String,java.util.concurrent.atomic.AtomicInteger>)ReflectionTestUtils.getField(fast,"userPending"))
+                .put("user-1",new java.util.concurrent.atomic.AtomicInteger(FastGptProxyController.MAX_PENDING_PER_USER));
+        MockHttpServletResponse response=new MockHttpServletResponse();
+        assertNull(fast.chatStream(request,response));
+        assertTrue(response.getContentAsString(StandardCharsets.UTF_8).contains("排队的问题太多"));
+    }
+
+    @Test void aQueuedStreamStartsWhenThePreviousOneFinishesAndGivesUpWhenTheBrowserLeaves() throws Exception {
+        java.util.concurrent.Semaphore slot=new java.util.concurrent.Semaphore(1);
+        ListSink free=new ListSink();
+        assertTrue(fast.waitForSlot(slot,free,new AtomicBoolean()));
+        assertFalse(free.queued);
+        ListSink waiting=new ListSink();
+        Thread releaser=new Thread(()->{ try { Thread.sleep(400); } catch (InterruptedException ignored) { } slot.release(); });
+        releaser.start();
+        assertTrue(fast.waitForSlot(slot,waiting,new AtomicBoolean()));
+        assertTrue(waiting.queued); assertTrue(waiting.started); assertNull(waiting.error);
+        AtomicBoolean closed=new AtomicBoolean();
+        ListSink leaving=new ListSink();
+        Thread closer=new Thread(()->{ try { Thread.sleep(400); } catch (InterruptedException ignored) { } closed.set(true); });
+        closer.start();
+        assertFalse(fast.waitForSlot(slot,leaving,closed));
+        assertTrue(leaving.queued); assertFalse(leaving.started); assertNull(leaving.error);
+        assertEquals(0,slot.availablePermits());
+        releaser.join(); closer.join();
+    }
+
+    @Test void relayForwardsOnlyDeltaTextWithStreamOnAndFinishesWithDone() throws Exception {
+        AtomicReference<String> seenBody=new AtomicReference<>(), seenAuth=new AtomicReference<>();
+        String sse="data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n"
+                + ": keep-alive\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"content\":\"好！\"}}]}\n\n"
+                + "data: [DONE]\n\n";
+        HttpServer server=fakeProvider(200,sse,seenBody,seenAuth);
+        try {
+            ReflectionTestUtils.setField(fast,"apiUrl",url(server));
+            ListSink sink=new ListSink();
+            fast.relay("{\"stream\":true,\"messages\":[]}","unit-test-key",sink,new AtomicBoolean(),new AtomicReference<>());
+            assertEquals(List.of("你","好！"),sink.deltas);
+            assertTrue(sink.done); assertNull(sink.error);
+            assertEquals("Bearer unit-test-key",seenAuth.get());
+            assertTrue(seenBody.get().contains("\"stream\":true"));
+        } finally { server.stop(0); }
+    }
+
+    @Test void relayReportsUpstreamFailureAndEmptyStreamsWithoutLeakingDetails() throws Exception {
+        HttpServer failing=fakeProvider(502,"private upstream diagnostic",null,null);
+        try {
+            ReflectionTestUtils.setField(fast,"apiUrl",url(failing));
+            ListSink sink=new ListSink();
+            fast.relay("{}","k",sink,new AtomicBoolean(),new AtomicReference<>());
+            assertFalse(sink.done); assertNotNull(sink.error); assertFalse(sink.error.contains("private"));
+        } finally { failing.stop(0); }
+        HttpServer empty=fakeProvider(200,"data: [DONE]\n\n",null,null);
+        try {
+            ReflectionTestUtils.setField(fast,"apiUrl",url(empty));
+            ListSink sink=new ListSink();
+            fast.relay("{}","k",sink,new AtomicBoolean(),new AtomicReference<>());
+            assertFalse(sink.done); assertTrue(sink.error.contains("未返回有效回复"));
+        } finally { empty.stop(0); }
+    }
+
+    @Test void relaySendsNothingAfterTheBrowserStopped() throws Exception {
+        HttpServer server=fakeProvider(200,"data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\ndata: [DONE]\n\n",null,null);
+        try {
+            ReflectionTestUtils.setField(fast,"apiUrl",url(server));
+            ListSink sink=new ListSink();
+            fast.relay("{}","k",sink,new AtomicBoolean(true),new AtomicReference<>());
+            assertTrue(sink.deltas.isEmpty()); assertFalse(sink.done); assertNull(sink.error);
+        } finally { server.stop(0); }
     }
 }

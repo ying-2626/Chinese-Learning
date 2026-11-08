@@ -2,9 +2,13 @@
 
 更新：2026-09-28。本文承接前后端界面与数字人互动两个聊天，区分当前实现和建议的下一步。
 
+> 2026-11-08：品牌统一为「声达聆」，四个 AgentChat 角色的本地联调与上线前 QA 见[记录](qa/2026-11-08-agentchat-qa.md)，当前状态与下一步见[交接文档](handoff/2026-11-08-agentchat-launch-handoff.md)。
+>
+> 2026-11-08 晚：工具页第二轮。AgentChat 支持真流式输出（新接口 `POST /api/fastgpt/chat/stream`，SSE；nginx 需 `proxy_buffering off`，见仓库 `nginx.conf`）、同会话/跨角色排队（前端全局 2 路、后端每用户 1 路 + 最多 3 条排队）、左上角会话下拉与撤销删除；AI 对话改用同一组件并接服务端会话；阅读家改为对话形式；文化家图谱重做为右侧面板（Obsidian 风格）；单词本按多邻国思路重做（目标环、连续天数、单元路径、混合题型、错题回炉）；中外互译重做（点词查词、重点词语一键加入单词本）；朗读家已移除。测试：前端 69、互动 26、后端 63 全部通过。部署目标为新服务器 `8.133.189.42`。
+
 ## 统一入口
 
-- 主聊天：[声动汉语 · 前后端与数字人统一开发](codex://threads/01a0e33d-9532-7503-a765-d4dd2948e470)。后续项目开发在这里继续。
+- 主聊天：[声达聆 · 前后端与数字人统一开发](codex://threads/01a0e33d-9532-7503-a765-d4dd2948e470)。后续项目开发在这里继续。
 - 历史聊天：[前后端工作交接记录](codex://threads/01a0bf41-3844-7603-bc53-12e4606b1dc6)。已完成交接并停止修改。旧聊天归档后触发工作树清理，现已解除归档，保留历史；后续不通过归档此聊天清理代码。
 - 当前代码：`/Users/vinsenz/.codex/worktrees/unified-development/Chinese-Learning`，分支 `codex/unified-development`。旧工作树被应用清理后，已从 `archive-cleanup` 源码快照恢复两边最新代码，并将工作树绑定到主聊天。原有未提交源码已包含在恢复快照中。
 - `/Users/vinsenz/Projects/Chinese-Learning` 的 `main` 以及 8092 独立实验页不是当前开发入口。本地启动方式见[根 README](../README.md)，互动协议见[接入说明](interaction/README.md)。

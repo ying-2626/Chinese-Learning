@@ -1,0 +1,44 @@
+你将接手「声达聆」中文学习项目的四个 AgentChat 角色后续开发。
+
+先阅读：
+1. docs/handoff/2026-11-08-agentchat-launch-handoff.md（当前状态以此为准）
+2. docs/qa/2026-11-08-agentchat-qa.md（本轮联调与上线前检查）
+3. docs/PROJECT_STATUS.md（注意其中 2026-11-04 的四项工具记录与当前七项工具不一致）
+
+开发入口：
+/Users/vinsenz/.codex/worktrees/unified-development/Chinese-Learning
+分支：codex/unified-development，当前相对 origin 领先 2 个提交，工作区有大量未提交改动和未跟踪文件。
+
+硬性约束：
+- 先核对 git status，保留所有现有改动；不要清理、重置、切分支、覆盖工作树。
+- 不要把 /Users/vinsenz/Projects/Chinese-Learning 的 main 当作同一份代码。
+- 不要连接或修改生产服务器；不要提交、推送、部署，除非用户明确授权。
+- 不要读取无关用户聊天正文或数据库业务内容；测试账号密码只在 .local/ 下，不要写进代码、文档或提交。
+- 品牌名是「声达聆」。旧品牌名已全部替换；域名 shengdonghanyu.com、Java 包名 com.shengdonghanyu、soundarin.avatar.v1 协议标识是有意保留的内部标识。
+- 四个角色是共用 AgentChat 的提示词角色，不是四个独立 Agent；没有工具调用/规划/角色委派。
+
+当前实现：
+- 四个角色：写作家、演讲家、语法家、文化家；共用 webdemo1-1/js/modules/tools/AgentChat.js。
+- 调用链：AgentChat.send → ToolKit.chat → POST /api/fastgpt/chat/completions → FastGptProxyController → DeepSeek。
+- 上下文：system + 最近 12 条消息；每个角色本地最多 20 段历史会话、每段 40 条；localStorage 按账号隔离，不跨设备。
+- 工具页顶部返回键已移到工作台标题行；历史会话是左侧滑出侧栏。
+- 其他工具：单词本、阅读家、中外互译仍是各自页面；工具总数 7。
+
+本地运行：
+- 前端 4195、后端 8091、MySQL 23306、Redis 26379、测试 SMTP 21025。
+- 启动：
+  docker compose --env-file .local/runtime.env -f compose.local.yml up -d
+  mvn -f backend/pom.xml package -DskipTests
+  /usr/bin/python3 scripts/mail_sink.py
+  python3 scripts/run_backend.py
+  python3 scripts/preview.py --port 4195 --backend http://127.0.0.1:8091
+- 测试账号：qa_agent_1108；密码见 .local/qa-account.json，不要外泄。
+
+先做只读核对，然后向用户报告：
+- 当前工作树/服务/账号状态；
+- 四个角色的真实调用链、上下文、保存方式、失败处理；
+- 与 PROJECT_STATUS 的差异；
+- 测试现状与缺口；
+- 下一步最小改动建议。
+
+用户已倾向继续做四个 Agent 方向，但尚未最终确认是否提交/部署。涉及产品范围、提交、部署、账号或生产配置时，先列出选项和影响，等用户决定。

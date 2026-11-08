@@ -1,109 +1,67 @@
-// 演讲家: form on the left, generated speech on the right. First line of the answer is the title.
+// 演讲家：和演讲家对话（说主题和要求、接着改），每一版演讲稿以卡片形式出现在对话里。
+// 约定：回答里包含演讲稿时，用【演讲稿】标记开始，后面按“标题/正文”输出。
 class SpeechWriterTool {
-    static OCCASIONS = ['课堂展示', '演讲比赛', '自我介绍', '节日致辞', '毕业典礼', '工作汇报'];
-    static DURATIONS = [{ value: 1, label: '1 分钟' }, { value: 3, label: '3 分钟' }, { value: 5, label: '5 分钟' }];
-    static STYLES = ['正式', '亲切', '激昂'];
-    // Learners read slower than native speakers; roughly 180 characters per minute.
+    // 学习者读得比母语者慢，大约每分钟 180 字。
     static CHARS_PER_MINUTE = 180;
+    static SUGGESTIONS = [
+        { label: '3 分钟演讲：我眼中的中国', prompt: '请帮我写一篇 3 分钟的演讲稿，题目是《我眼中的中国》，场合是课堂展示，风格亲切。' },
+        { label: '1 分钟自我介绍', prompt: '请帮我写一篇 1 分钟的中文自我介绍演讲稿。' },
+        '怎样让演讲更有感染力？'
+    ];
+
+    static split(answer) {
+        const index = answer.indexOf('【演讲稿】');
+        if (index < 0) return { text: answer, body: '' };
+        return { text: answer.slice(0, index).trim(), body: answer.slice(index + '【演讲稿】'.length) };
+    }
 
     constructor(root) {
-        this.state = { occasion: '课堂展示', duration: 3, style: '亲切', level: '4' };
-        this.request = 0;
-        root.innerHTML = `
-            <div class="sp-layout">
-                <form class="tl-panel sp-form">
-                    <label class="tl-field"><span>演讲主题</span>
-                        <input class="sp-topic" maxlength="60" placeholder="例如：我眼中的中国" required>
-                    </label>
-                    <div class="tl-field"><span>场合</span><div class="tl-chips sp-occasion"></div></div>
-                    <div class="tl-field"><span>时长</span><div class="tl-chips sp-duration"></div></div>
-                    <div class="tl-field"><span>语言难度</span><div class="tl-chips sp-level"></div></div>
-                    <div class="tl-field"><span>风格</span><div class="tl-chips sp-style"></div></div>
-                    <label class="tl-field"><span>其他要求</span>
-                        <textarea class="sp-extra" maxlength="200" rows="3" placeholder="选填，例如：开头讲一个小故事"></textarea>
-                    </label>
-                    <button type="submit" class="tl-primary sp-go" disabled>生成演讲稿</button>
-                </form>
-                <article class="tl-panel sp-out">
-                    <div class="sp-empty"><img src="SVG/演讲家.svg" alt=""></div>
-                    <div class="sp-doc" hidden>
-                        <h3 class="sp-title"></h3>
-                        <div class="sp-body"></div>
-                        <p class="sp-meta"></p>
-                    </div>
-                    <div class="tl-actions">
-                        <span class="tl-status" role="status"></span>
-                        <button type="button" class="tl-ghost sp-copy" hidden>复制</button>
-                        <button type="button" class="tl-ghost sp-practice" hidden>练朗读</button>
-                    </div>
-                </article>
-            </div>`;
-        const $ = selector => root.querySelector(selector);
-        this.topic = $('.sp-topic');
-        this.extra = $('.sp-extra');
-        this.goBtn = $('.sp-go');
-        this.status = $('.tl-status');
-        this.doc = $('.sp-doc');
-        this.empty = $('.sp-empty');
-        this.copyBtn = $('.sp-copy');
-        this.practiceBtn = $('.sp-practice');
-
-        const asOptions = list => list.map(item => typeof item === 'string' ? { value: item, label: item } : item);
-        ToolKit.chips($('.sp-occasion'), asOptions(SpeechWriterTool.OCCASIONS), this.state.occasion, value => { this.state.occasion = value; });
-        ToolKit.chips($('.sp-duration'), SpeechWriterTool.DURATIONS, this.state.duration, value => { this.state.duration = value; });
-        ToolKit.chips($('.sp-level'), ToolKit.LEVELS.map(level => ({ value: level.id, label: level.label })), this.state.level, value => { this.state.level = value; });
-        ToolKit.chips($('.sp-style'), asOptions(SpeechWriterTool.STYLES), this.state.style, value => { this.state.style = value; });
-
-        this.topic.addEventListener('input', () => { this.goBtn.disabled = !this.topic.value.trim(); });
-        $('.sp-form').addEventListener('submit', event => { event.preventDefault(); this.generate(); });
-        this.copyBtn.addEventListener('click', () => ToolKit.copy(this.plainText(true), this.copyBtn));
-        this.practiceBtn.addEventListener('click', () => ToolKit.practice(this.plainText(false)));
+        this.level = '4';
+        root.innerHTML = '<section class="sp-chat"></section>';
+        this.chat = new AgentChat(root.querySelector('.sp-chat'), {
+            key: 'speech',
+            name: '演讲家',
+            greeting: '你好，我是演讲家。告诉我演讲的主题、场合和时长，我来写稿；写好后可以让我加故事、改长短、换风格。',
+            placeholder: '说说演讲主题、场合和时长',
+            suggestions: SpeechWriterTool.SUGGESTIONS,
+            system: () => this.system(),
+            onReply: answer => this.receive(answer),
+            marker: /【演讲稿】/,
+            markerLabel: () => '正在写演讲稿…'
+        });
+        this.chat.tools.append(ToolKit.levelSelect('语言难度', this.level, value => { this.level = value; }));
     }
 
-    onShow() { this.topic.focus(); }
+    onShow() { this.chat.resize(); this.chat.input.focus(); }
 
-    plainText(withTitle) {
-        const body = [...this.doc.querySelectorAll('.sp-body p')].map(p => p.textContent).join('\n');
-        return withTitle ? this.doc.querySelector('.sp-title').textContent + '\n\n' + body : body;
+    system() {
+        return `你是「声达聆」的演讲家，帮外国学生写中文演讲稿。词汇和句式控制在 ${ToolKit.levelLabel(this.level)} 水平，避免超纲的生僻词；` +
+            `按每分钟约 ${SpeechWriterTool.CHARS_PER_MINUTE} 字估算长度。学生没说清主题时先简短追问。\n` +
+            '回答格式约定（不要使用 markdown 符号）：写出或修改演讲稿时，先用一两句话回复学生，然后另起一行写【演讲稿】，' +
+            '再按“标题：”“正文：（每段一行，包含开场问候和结尾致谢）”输出完整稿子；只是讨论技巧时正常回答，不要出现【演讲稿】。' +
+            '学生要求修改时，在上一版的基础上改，并给出完整的新版本。';
     }
 
-    buildPrompt() {
-        const { occasion, duration, style, level } = this.state;
-        const chars = duration * SpeechWriterTool.CHARS_PER_MINUTE;
-        const extra = this.extra.value.trim();
-        return `请写一篇中文演讲稿，给正在学中文的外国学生使用。\n` +
-            `主题：${this.topic.value.trim()}\n场合：${occasion}\n时长：约 ${duration} 分钟，正文约 ${chars} 字\n` +
-            `语言难度：词汇和句式控制在 ${ToolKit.levelLabel(level)} 水平，避免超纲的生僻词\n风格：${style}\n` +
-            (extra ? `其他要求：${extra}\n` : '') +
-            '输出要求：第一行只写标题；之后每段一行，段落之间空一行；包含开场问候和结尾致谢；' +
-            '不要输出拼音、注释、说明文字或任何 markdown 符号。';
-    }
-
-    async generate() {
-        if (!this.topic.value.trim()) return;
-        const request = ++this.request;
-        this.status.textContent = '';
-        try {
-            const answer = await ToolKit.setBusy(this.goBtn, '撰写中…', () => ToolKit.ask(this.buildPrompt()));
-            if (request === this.request) this.show(answer);
-        } catch (error) {
-            if (request === this.request) ToolKit.showError(this.status, error);
-        }
-    }
-
-    show(answer) {
-        const lines = answer.split('\n').map(line => line.replace(/^[#*\s]+|\*+$/g, '').trim()).filter(Boolean);
-        const title = (lines.shift() || '').replace(/^(标题|题目)[:：]\s*/, '');
-        const body = this.doc.querySelector('.sp-body');
-        body.replaceChildren(...lines.map(line => Object.assign(document.createElement('p'), { textContent: line })));
-        this.doc.querySelector('.sp-title').textContent = title;
-        const count = lines.join('').replace(/\s/g, '').length;
-        this.doc.querySelector('.sp-meta').textContent = `${count} 字 · 约 ${Math.max(1, Math.round(count / SpeechWriterTool.CHARS_PER_MINUTE))} 分钟 · ${ToolKit.levelLabel(this.state.level)}`;
-        this.doc.hidden = false;
-        this.empty.hidden = true;
-        this.copyBtn.hidden = false;
-        this.practiceBtn.hidden = false;
+    receive(answer) {
+        const { text, body } = SpeechWriterTool.split(answer);
+        const sections = body ? WritingTool.sections(body, ['标题', '正文']) : null;
+        if (!sections?.正文.length) return { text: answer };
+        const count = sections.正文.join('').replace(/\s/g, '').length;
+        const minutes = Math.max(1, Math.round(count / SpeechWriterTool.CHARS_PER_MINUTE));
+        const content = ToolKit.el('div', 'ag-doc-body');
+        content.replaceChildren(...sections.正文.map(line => ToolKit.el('p', 'ag-readable', line)));
+        const title = sections.标题[0] || '演讲稿';
+        const card = ToolKit.card('sp-card', [
+            ToolKit.el('p', 'ag-card-kind', `演讲稿 · ${count} 字 · 约 ${minutes} 分钟`),
+            ToolKit.el('h3', 'ag-doc-title', title),
+            content
+        ], [
+            { label: '复制', onClick: button => ToolKit.copy(title + '\n\n' + sections.正文.join('\n'), button) },
+            { label: '练朗读', onClick: () => ToolKit.practice(sections.正文.join('\n')) }
+        ]);
+        return { text, extra: card };
     }
 }
 
 if (typeof window !== 'undefined') window.SpeechWriterTool = SpeechWriterTool;
+if (typeof module !== 'undefined' && module.exports) module.exports = SpeechWriterTool;

@@ -1,112 +1,13 @@
-// 写作家：按题目生成范文，或批改学生自己写的短文（总评、得分、逐条改错、修改稿）。
+// 写作家：和写作家对话（要范文、批改作文、接着改），范文和批改稿以卡片形式出现在对话里。
+// 约定：回答里包含文稿时，用【范文】或【批改】标记开始，后面按固定小节输出。
 class WritingTool {
-    static GENRES = ['记叙文', '说明文', '议论文', '书信', '日记'];
-    static LENGTHS = [{ value: 100, label: '100 字' }, { value: 200, label: '200 字' }, { value: 400, label: '400 字' }, { value: 600, label: '600 字' }];
-    static MAX = 1000;
+    static SUGGESTIONS = [
+        { label: '写一篇范文', prompt: '请帮我写一篇 200 字左右的记叙文范文，题目是《我的周末》。' },
+        { label: '批改我的作文', prompt: '请批改我的作文：\n', fill: true },
+        '写作文有什么好的开头方法？'
+    ];
 
-    constructor(root) {
-        this.root = root;
-        this.state = { genre: '记叙文', length: 200, level: '3' };
-        this.request = 0;
-        root.innerHTML = `
-            <div class="tl-tabs" role="tablist">
-                <button type="button" role="tab" data-tab="model">写范文</button>
-                <button type="button" role="tab" data-tab="review">批改</button>
-            </div>
-            <div class="sp-layout">
-                <form class="tl-panel sp-form">
-                    <div class="wr-model">
-                        <label class="tl-field"><span>题目</span><input class="wr-topic" maxlength="40" placeholder="例如：我的周末"></label>
-                        <div class="tl-field"><span>文体</span><div class="tl-chips wr-genre"></div></div>
-                        <div class="tl-field"><span>字数</span><div class="tl-chips wr-length"></div></div>
-                    </div>
-                    <label class="tl-field wr-review"><span>你的作文</span>
-                        <textarea class="wr-text" rows="10" maxlength="${WritingTool.MAX}" placeholder="把你写的中文短文贴在这里"></textarea>
-                        <small class="wr-count"></small>
-                    </label>
-                    <div class="tl-field"><span>我的水平</span><div class="tl-chips wr-level"></div></div>
-                    <button type="submit" class="tl-primary wr-go" disabled></button>
-                </form>
-                <article class="tl-panel sp-out">
-                    <div class="sp-empty"><img src="SVG/写作生成.svg" alt=""></div>
-                    <div class="wr-doc" hidden></div>
-                    <div class="tl-actions">
-                        <span class="tl-status" role="status"></span>
-                        <button type="button" class="tl-ghost wr-copy" hidden>复制</button>
-                        <button type="button" class="tl-ghost wr-practice" hidden>练朗读</button>
-                    </div>
-                </article>
-            </div>`;
-        const $ = selector => root.querySelector(selector);
-        this.topic = $('.wr-topic');
-        this.text = $('.wr-text');
-        this.goBtn = $('.wr-go');
-        this.doc = $('.wr-doc');
-        this.empty = $('.sp-empty');
-        this.status = $('.sp-out .tl-status');
-        this.copyBtn = $('.wr-copy');
-        this.practiceBtn = $('.wr-practice');
-        this.picker = new WordPicker(this.doc, '写作家');
-
-        ToolKit.chips($('.wr-genre'), WritingTool.GENRES.map(value => ({ value, label: value })), this.state.genre, value => { this.state.genre = value; });
-        ToolKit.chips($('.wr-length'), WritingTool.LENGTHS, this.state.length, value => { this.state.length = value; });
-        ToolKit.chips($('.wr-level'), ToolKit.LEVELS.map(level => ({ value: level.id, label: level.label })), this.state.level, value => { this.state.level = value; });
-        root.querySelectorAll('[role="tab"]').forEach(tab => tab.addEventListener('click', () => this.switchTab(tab.dataset.tab)));
-        [this.topic, this.text].forEach(field => field.addEventListener('input', () => this.updateButton()));
-        $('.sp-form').addEventListener('submit', event => { event.preventDefault(); this.run(); });
-        this.copyBtn.addEventListener('click', () => ToolKit.copy(this.result, this.copyBtn));
-        this.practiceBtn.addEventListener('click', () => ToolKit.practice(this.result));
-        this.switchTab('model');
-    }
-
-    onShow() { (this.tab === 'model' ? this.topic : this.text).focus(); }
-
-    switchTab(name) {
-        this.tab = name;
-        this.request++;
-        this.root.querySelectorAll('[role="tab"]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.tab === name)));
-        this.root.querySelector('.wr-model').hidden = name !== 'model';
-        this.root.querySelector('.wr-review').hidden = name !== 'review';
-        this.root.querySelector('.sp-empty img').src = name === 'model' ? 'SVG/写作生成.svg' : 'SVG/语法.svg';
-        this.clear();
-        this.updateButton();
-    }
-
-    updateButton() {
-        const length = this.text.value.length;
-        this.root.querySelector('.wr-count').textContent = `${length} / ${WritingTool.MAX}`;
-        this.goBtn.textContent = this.tab === 'model' ? '生成范文' : '开始批改';
-        this.goBtn.disabled = this.tab === 'model' ? !this.topic.value.trim() : !this.text.value.trim();
-    }
-
-    clear() {
-        this.result = '';
-        this.doc.replaceChildren();
-        this.doc.hidden = true;
-        this.empty.hidden = false;
-        this.copyBtn.hidden = true;
-        this.practiceBtn.hidden = true;
-        this.status.textContent = '';
-    }
-
-    modelPrompt() {
-        const { genre, length, level } = this.state;
-        return `请写一篇中文${genre}范文，给正在学中文的外国学生参考。\n题目：${this.topic.value.trim()}\n` +
-            `正文约 ${length} 字；词汇和句式控制在 ${ToolKit.levelLabel(level)} 水平。\n` +
-            '严格按以下格式输出，不要使用 markdown 符号，不要输出其他内容：\n' +
-            '标题：（标题）\n正文：\n（正文，每段一行）\n要点：\n（2 到 3 条这篇范文值得学习的写法，每行一条，每条不超过 30 字）';
-    }
-
-    reviewPrompt() {
-        return `你是中文写作老师。下面三引号里是一位 ${ToolKit.levelLabel(this.state.level)} 水平的外国学生写的中文短文，请批改。\n` +
-            '严格按以下格式输出，不要使用 markdown 符号，不要输出其他内容：\n' +
-            '总评：（一两句鼓励性的总体评价）\n得分：（0 到 100 的整数）\n' +
-            '错误：\n（每行一个，格式：原文片段|修改后|简短说明；只列真正的错误，最多 10 条；没有错误就写“无”）\n' +
-            '修改稿：\n（改正错误后的全文，尽量保留学生原意和用词，每段一行）\n' +
-            `"""\n${this.text.value.trim()}\n"""`;
-    }
-
-    // 按“标题/正文/要点/总评…”分段，未标注的行归到上一段。
+    // 按“标题/正文/要点…”分段，未标注的行归到上一段。
     static sections(answer, names) {
         const sections = Object.fromEntries(names.map(name => [name, []]));
         let current = names[0];
@@ -124,57 +25,85 @@ class WritingTool {
         return sections;
     }
 
-    async run() {
-        const request = ++this.request;
-        const tab = this.tab;
-        this.status.textContent = '';
-        try {
-            const prompt = tab === 'model' ? this.modelPrompt() : this.reviewPrompt();
-            const answer = await ToolKit.setBusy(this.goBtn, tab === 'model' ? '撰写中…' : '批改中…', () => ToolKit.ask(prompt));
-            if (request !== this.request) return;
-            if (tab === 'model') this.showModel(WritingTool.sections(answer, ['标题', '正文', '要点']));
-            else this.showReview(WritingTool.sections(answer, ['总评', '得分', '错误', '修改稿']));
-        } catch (error) {
-            if (request === this.request) ToolKit.showError(this.status, error);
-        } finally {
-            if (request === this.request) this.updateButton();
-        }
+    // 拆成对话里的回复和文稿：{ text, kind: '范文'|'批改'|null, body }。
+    static split(answer) {
+        const match = answer.match(/【(范文|批改)】/);
+        if (!match) return { text: answer, kind: null, body: '' };
+        return { text: answer.slice(0, match.index).trim(), kind: match[1], body: answer.slice(match.index + match[0].length) };
+    }
+
+    constructor(root) {
+        this.level = '3';
+        root.innerHTML = '<section class="wr-chat"></section>';
+        this.chat = new AgentChat(root.querySelector('.wr-chat'), {
+            key: 'writing',
+            name: '写作家',
+            greeting: '你好，我是写作家。可以让我写一篇范文，也可以把你写的作文发给我批改；改完还能接着让我调整。',
+            placeholder: '说说要写什么，或粘贴你的作文',
+            suggestions: WritingTool.SUGGESTIONS,
+            system: () => this.system(),
+            onReply: answer => this.receive(answer),
+            marker: /【(范文|批改)】/,
+            markerLabel: match => `正在写${match[1] === '批改' ? '批改稿' : '范文'}…`
+        });
+        this.chat.tools.append(ToolKit.levelSelect('我的水平', this.level, value => { this.level = value; }));
+    }
+
+    onShow() { this.chat.resize(); this.chat.input.focus(); }
+
+    system() {
+        return `你是「声达聆」的写作家，帮 ${ToolKit.levelLabel(this.level)} 水平的外国学生写中文作文。用简单的简体中文交流，词汇和句式控制在这个水平。\n` +
+            '回答格式约定（不要使用 markdown 符号）：\n' +
+            '1. 写范文或按学生要求改写文章时：先用一两句话回复学生，然后另起一行写【范文】，再按“标题：”“正文：（每段一行）”“要点：（2 到 3 条值得学习的写法，每条一行）”输出。\n' +
+            '2. 批改学生的作文时：先用一两句鼓励性的话总评，然后另起一行写【批改】，再按“得分：（0 到 100 的整数）”“错误：（每行一个，格式：原文片段|修改后|简短说明；没有错误写“无”）”“修改稿：（改正后的全文，每段一行，尽量保留学生原意）”输出。\n' +
+            '3. 只是回答问题或讨论写法时，正常回答，不要出现【范文】或【批改】。\n' +
+            '学生要求接着修改时，在上一版的基础上改，并给出完整的新版本。';
+    }
+
+    receive(answer) {
+        const { text, kind, body } = WritingTool.split(answer);
+        if (!kind) return { text: answer };
+        const card = kind === '范文'
+            ? this.modelCard(WritingTool.sections(body, ['标题', '正文', '要点']))
+            : this.reviewCard(WritingTool.sections(body, ['得分', '错误', '修改稿']));
+        return { text: text || (card ? '' : answer), extra: card };
     }
 
     paragraphs(lines, className) {
-        const box = document.createElement('div');
-        box.className = className;
-        box.replaceChildren(...lines.map(line => Object.assign(document.createElement('p'), { textContent: line })));
+        const box = ToolKit.el('div', className);
+        box.replaceChildren(...lines.map(line => ToolKit.el('p', 'ag-readable', line)));
         return box;
     }
 
-    heading(text) {
-        return Object.assign(document.createElement('h4'), { textContent: text });
+    docActions(text) {
+        return [
+            { label: '复制', onClick: button => ToolKit.copy(text, button) },
+            { label: '练朗读', onClick: () => ToolKit.practice(text) }
+        ];
     }
 
-    showModel(sections) {
-        if (!sections.正文.length) throw new Error('范文格式异常，请重试');
-        const title = Object.assign(document.createElement('h3'), { className: 'sp-title', textContent: sections.标题[0] || this.topic.value.trim() });
-        const body = this.paragraphs(sections.正文, 'sp-body');
+    modelCard(sections) {
+        if (!sections.正文.length) return null;
         const count = sections.正文.join('').replace(/\s/g, '').length;
-        const meta = Object.assign(document.createElement('p'), { className: 'sp-meta', textContent: `${this.state.genre} · ${count} 字 · ${ToolKit.levelLabel(this.state.level)}` });
-        const parts = [title, body, meta];
-        if (sections.要点.length) parts.push(this.heading('值得学习的写法'), this.paragraphs(sections.要点.map(line => line.replace(/^\d+[.、)]\s*/, '')), 'wr-tips'));
-        this.result = sections.正文.join('\n');
-        this.render(parts, body.querySelectorAll('p'));
+        const parts = [
+            ToolKit.el('p', 'ag-card-kind', `范文 · ${count} 字 · ${ToolKit.levelLabel(this.level)}`),
+            ToolKit.el('h3', 'ag-doc-title', sections.标题[0] || '范文'),
+            this.paragraphs(sections.正文, 'ag-doc-body')
+        ];
+        if (sections.要点.length) {
+            parts.push(ToolKit.el('h4', '', '值得学习的写法'), this.paragraphs(sections.要点.map(line => line.replace(/^\d+[.、)]\s*/, '')), 'wr-tips'));
+        }
+        return ToolKit.card('wr-card', parts, this.docActions(sections.正文.join('\n')));
     }
 
-    showReview(sections) {
-        if (!sections.修改稿.length && !sections.总评.length) throw new Error('批改结果格式异常，请重试');
+    reviewCard(sections) {
+        if (!sections.修改稿.length && !sections.错误.length) return null;
         const score = parseInt(sections.得分[0], 10);
-        const head = document.createElement('div');
-        head.className = 'wr-score';
-        head.innerHTML = '<b></b><p></p>';
-        head.querySelector('b').textContent = Number.isFinite(score) ? String(score) : '—';
-        head.querySelector('p').textContent = sections.总评.join('');
-        const errors = sections.错误.filter(line => line !== '无').map(line => line.split(/\s*[|｜]\s*/)).filter(parts => parts.length >= 2);
-        const list = document.createElement('ul');
-        list.className = 'wr-errors';
+        const head = ToolKit.el('div', 'wr-score');
+        head.append(ToolKit.el('b', '', Number.isFinite(score) ? String(score) : '—'), ToolKit.el('span', '', '分'));
+        const errors = sections.错误.filter(line => line !== '无').map(line => line.split(/\s*[|｜]\s*/))
+            .filter(parts => parts.length >= 2 && parts[0] !== parts[1]); // 模型偶尔把没改的句子也列进来
+        const list = ToolKit.el('ul', 'wr-errors');
         list.replaceChildren(...errors.map(([wrong, right, note = '']) => {
             const item = document.createElement('li');
             item.innerHTML = '<p><s></s><i class="ph ph-arrow-right" aria-hidden="true"></i><b></b></p><small></small>';
@@ -183,21 +112,11 @@ class WritingTool {
             item.querySelector('small').textContent = note;
             return item;
         }));
-        const revised = this.paragraphs(sections.修改稿, 'sp-body');
-        const parts = [head, this.heading(errors.length ? `需要修改的地方（${errors.length}）` : '没有发现明显错误')];
+        const parts = [ToolKit.el('p', 'ag-card-kind', `批改 · ${ToolKit.levelLabel(this.level)}`), head,
+            ToolKit.el('h4', '', errors.length ? `需要修改的地方（${errors.length}）` : '没有发现明显错误')];
         if (errors.length) parts.push(list);
-        if (sections.修改稿.length) parts.push(this.heading('修改稿'), revised);
-        this.result = sections.修改稿.join('\n');
-        this.render(parts, revised.querySelectorAll('p'));
-    }
-
-    render(parts, readable) {
-        this.doc.replaceChildren(...parts);
-        this.picker.wrap(readable);
-        this.doc.hidden = false;
-        this.empty.hidden = true;
-        this.copyBtn.hidden = !this.result;
-        this.practiceBtn.hidden = !this.result;
+        if (sections.修改稿.length) parts.push(ToolKit.el('h4', '', '修改稿'), this.paragraphs(sections.修改稿, 'ag-doc-body'));
+        return ToolKit.card('wr-card', parts, sections.修改稿.length ? this.docActions(sections.修改稿.join('\n')) : []);
     }
 }
 

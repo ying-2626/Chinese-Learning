@@ -8,8 +8,10 @@
     <link rel="stylesheet" href="./styles/index.css">
     <link rel="icon" href="./img/side_logo.png">
 
-    <!-- Phosphor Icons（仅 regular 字重，本地托管） -->
+    <!-- Phosphor Icons（regular / fill / bold 字重，本地托管） -->
     <link rel="stylesheet" href="styles/vendor/phosphor-regular/style.css">
+    <link rel="stylesheet" href="styles/vendor/phosphor-fill/style.css">
+    <link rel="stylesheet" href="styles/vendor/phosphor-bold/style.css">
 
     <link rel="stylesheet"
         href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.1.0/github-markdown-light.min.css">
@@ -46,7 +48,7 @@
         }
     </style>
     <link rel="stylesheet" href="styles/ui-base.css">
-    <link rel="stylesheet" href="styles/workspace-refresh.css?v=20261104">
+    <link rel="stylesheet" href="styles/workspace-refresh.css?v=20261108">
     <link rel="stylesheet" href="styles/legacy-features-refresh.css?v=20260927">
     <link rel="stylesheet" href="styles/ui-motion.css?v=20260927">
     <link rel="stylesheet" href="styles/liquid-glass.css?v=20260927">
@@ -54,7 +56,7 @@
     <link rel="stylesheet" href="styles/practice-experience.css?v=20261105">
     <link rel="stylesheet" href="styles/score-motion.css?v=20260928">
     <link rel="stylesheet" href="styles/exam-center.css?v=20261103">
-    <link rel="stylesheet" href="styles/tools.css?v=20261106e">
+    <link rel="stylesheet" href="styles/tools.css?v=20261108ze">
 </head>
 
 <body class="ui-workspace">
@@ -64,7 +66,10 @@
 
     <!-- 主体内容 -->
     <div class="main-container">
-        <header class="workspace-heading"><h1 class="workspace-title">语音测评</h1></header>
+        <header class="workspace-heading">
+            <button type="button" class="workspace-back" hidden aria-label="返回全部工具"><i class="ph ph-arrow-left" aria-hidden="true"></i></button>
+            <h1 class="workspace-title">语音测评</h1>
+        </header>
         <!-- 语音测评页面 -->
         <div class="module speech-evaluation" id="speech-evaluation" style="display:none;">
             <div class="practice-layout">
@@ -443,26 +448,27 @@
     <!-- Modules Scripts -->
     <script src="js/components/Sidebar.js?v=20261104"></script>
     <script src="js/modules/LegacyContent.js?v=20260927"></script>
-    <script src="js/modules/Chatbot.js?v=20261104c"></script>
+    <script src="js/modules/Chatbot.js?v=20261108t"></script>
     <script src="js/modules/FeedbackSpeech.js?v=20260927"></script>
     <script src="js/recording-capsule.js?v=20260928"></script>
     <script src="js/score-motion.js?v=20260928"></script>
     <script src="js/modules/SpeechEval.js?v=20261105"></script>
     <script src="js/modules/speech-presets.js?v=20261105"></script>
     <script src="js/modules/SpeechPractice.js?v=20261105"></script>
-    <script src="js/modules/tools/ToolKit.js?v=20261106"></script>
+    <script src="js/modules/tools/ToolKit.js?v=20261108q"></script>
     <script src="js/modules/tools/reading-library.js?v=20261106"></script>
-    <script src="js/modules/tools/Translator.js?v=20261106"></script>
-    <script src="js/modules/tools/SpeechWriter.js?v=20261104"></script>
-    <script src="js/modules/tools/Reading.js?v=20261106"></script>
-    <script src="js/modules/tools/WordBook.js?v=20261106"></script>
+    <script src="js/modules/tools/Translator.js?v=20261108zb"></script>
+    <script src="js/modules/tools/SpeechWriter.js?v=20261108s"></script>
+    <script src="js/modules/tools/Reading.js?v=20261108v"></script>
+    <script src="js/modules/tools/WordBook.js?v=20261108zb"></script>
     <script src="js/modules/tools/WordPicker.js?v=20261106b"></script>
+    <script src="js/modules/tools/AgentChat.js?v=20261108r"></script>
     <script src="js/modules/tools/grammar-points.js?v=20261106"></script>
-    <script src="js/modules/tools/Grammar.js?v=20261106b"></script>
-    <script src="js/modules/tools/Writing.js?v=20261106b"></script>
+    <script src="js/modules/tools/Grammar.js?v=20261108s"></script>
+    <script src="js/modules/tools/Writing.js?v=20261108s"></script>
     <script src="js/modules/tools/culture-graph.js?v=20261106"></script>
-    <script src="js/modules/tools/Culture.js?v=20261106b"></script>
-    <script src="js/modules/tools/ToolHub.js?v=20261106c"></script>
+    <script src="js/modules/tools/Culture.js?v=20261108w"></script>
+    <script src="js/modules/tools/ToolHub.js?v=20261108v"></script>
     <script src="js/modules/History.js?v=20261104c"></script>
     <script src="js/modules/Love.js?v=20261104b"></script>
     <script src="js/modules/CustomLearning.js?v=20261104d"></script>
