@@ -116,11 +116,7 @@ class HistoryModule {
                         </div>
                     </div>
 
-                    <div class="sub-scores">
-                    <span>声母: <strong>${this.score(action.initialSoundScore).toFixed(1)}</strong></span>
-                    <span>韵母: <strong>${this.score(action.finalSoundScore).toFixed(1)}</strong></span>
-                    <span>声调: <strong>${this.score(action.toneScore).toFixed(1)}</strong></span>
-                </div>
+                    ${this.subScores(action)}
 
                     <div class="advice-section">
                         <div class="advice-title">💡 改进建议</div>
@@ -135,6 +131,13 @@ class HistoryModule {
                 </div>
             </div>
         `;
+    }
+
+    // 读段落模式腾讯不给声母、韵母、声调分项；三项都没有时不显示这一行，避免看起来像 0 分。
+    subScores(action) {
+        const items = [['声母', action.initialSoundScore], ['韵母', action.finalSoundScore], ['声调', action.toneScore]];
+        if (items.every(([, value]) => !(Number(value) > 0))) return '';
+        return `<div class="sub-scores">${items.map(([label, value]) => `<span>${label}: <strong>${Number(value) > 0 ? this.score(value).toFixed(1) : '--'}</strong></span>`).join('')}</div>`;
     }
 
     score(value) {
