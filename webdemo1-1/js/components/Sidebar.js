@@ -75,7 +75,11 @@ class Sidebar {
 
         contentHtml += '<div id="translate"></div></div>';
 
-        this.container.innerHTML = headerHtml + contentHtml;
+        const icpHtml = document.body.classList.contains('ui-workspace')
+            ? '<a class="side-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">京ICP备2026079113号-1</a>'
+            : '';
+
+        this.container.innerHTML = headerHtml + contentHtml + icpHtml;
     }
 
     renderIcon(id) {

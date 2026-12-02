@@ -288,6 +288,8 @@ body.ui-home {
 .social img { width: 20px; height: 20px; object-fit: contain; opacity: .5; transition: opacity .2s; }
 .social img:hover { opacity: 1; }
 .copyright { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid var(--line); color: #a0a6b1; font-size: 13px; }
+.copyright a { color: inherit; text-decoration: none; }
+.copyright a:hover { color: var(--blue); }
 
 /* 动效 */
 /* 各区块直接显示，不做滚动渐显（避免先透明再出现的中间态） */
