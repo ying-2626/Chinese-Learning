@@ -52,10 +52,10 @@
 
 ## 语音测评自动拼音（2026-12-15）
 
-已部署 `1ffacaf` 到 8.133.189.42，只覆盖 4 个前端文件：`index.html`、`js/modules/SpeechPractice.js`、`js/vendor/pinyin-pro-3.29.5.min.js`（含 LICENSE）。自己输入、粘贴或其他页面写入的朗读内容由 pinyin-pro 在浏览器本地生成拼音；题库题目仍用手写拼音。已对「得 / 地 / 长得 / 倒茶」和儿化做规则修正；轻声多数不标（如 时候 shí hòu）。
+已部署 `1ffacaf` 到 8.133.189.42，只覆盖 4 个前端文件：`index.html`、`js/modules/SpeechPractice.js`、`js/vendor/pinyin-pro-3.29.5.min.js`（含 LICENSE）。自己输入、粘贴或其他页面写入的朗读内容由 pinyin-pro 在浏览器本地生成拼音；题库题目仍用手写拼音。已对「得 / 地 / 长得 / 倒茶」和儿化做规则修正。同日再部署 `95ebc33`（只覆盖 `index.html`、`SpeechPractice.js`）补标轻声：常用轻声词约 70 个、动词重叠（看看）、经历义「过」（去过）；与 80 条题库手写拼音对照仅余 6 处差异（古诗、绕口令个别字）。
 
 - 线上三个文件与提交逐字节一致，`https://shengdonghanyu.com/index.html` 实测生成正确。
-- 备份 `/root/backup-web-20261215-132752.tgz`；回滚：解压该包覆盖 `/usr/share/nginx/html`。部署脚本 `.local/deploy-20261215/pinyin-deploy.command`。
+- 备份 `/root/backup-web-20261215-132752.tgz`（拼音上线前）、`/root/backup-web-20261215-144554.tgz`（轻声上线前）；回滚：解压对应包覆盖 `/usr/share/nginx/html`。部署脚本 `.local/deploy-20261215/pinyin-deploy.command`、`neutral-deploy.command`。
 
 ## 备案通过与域名切换（2026-12-02）
 
