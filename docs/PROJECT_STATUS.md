@@ -50,6 +50,13 @@
 6. 注册验证码需要真实 SMTP；或提前为组员建好账号。
 7. 建议安全组关闭公网 8088，只经 nginx 访问后端。
 
+## 语音测评自动拼音（2026-12-15）
+
+已部署 `1ffacaf` 到 8.133.189.42，只覆盖 4 个前端文件：`index.html`、`js/modules/SpeechPractice.js`、`js/vendor/pinyin-pro-3.29.5.min.js`（含 LICENSE）。自己输入、粘贴或其他页面写入的朗读内容由 pinyin-pro 在浏览器本地生成拼音；题库题目仍用手写拼音。已对「得 / 地 / 长得 / 倒茶」和儿化做规则修正；轻声多数不标（如 时候 shí hòu）。
+
+- 线上三个文件与提交逐字节一致，`https://shengdonghanyu.com/index.html` 实测生成正确。
+- 备份 `/root/backup-web-20261215-132752.tgz`；回滚：解压该包覆盖 `/usr/share/nginx/html`。部署脚本 `.local/deploy-20261215/pinyin-deploy.command`。
+
 ## 备案通过与域名切换（2026-12-02）
 
 ICP 备案通过：`京ICP备2026079113号-1`（主体董佳棋）。域名 A 记录此时仍指向旧服务器 121.43.81.138（11-04 版）。
