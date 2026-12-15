@@ -1,5 +1,15 @@
 // 语音测评的题库练习：按模式和难度随机出题、拼音开关、听示范。题目见 speech-presets.js。
 // 自己输入或粘贴的内容用 pinyin-pro 现场生成拼音。
+// pinyin-pro 漏标轻声的常用词（取自普通话常用轻声词，最后一个字读轻声）；它已经能标对的不在这里。
+const SPEECH_NEUTRAL_WORDS = new Set(('时候 朋友 葡萄 月亮 晚上 早上 事情 知道 意思 先生 学生 谢谢 舒服 明白 清楚 告诉 麻烦 消息 ' +
+    '脑袋 眼睛 地方 东西 关系 客气 热闹 窗户 打扮 打听 商量 收拾 照顾 欺负 名字 生意 买卖 本事 脾气 规矩 道理 招呼 ' +
+    '老实 糊涂 马虎 苗条 媳妇 姑娘 太阳 星星 玻璃 骆驼 芝麻 核桃 动静 点心 和尚 学问 工夫 多少 ' +
+    '上边 下边 里边 外边 前边 后边 左边 右边 上面 下面 里面 外面 前面 后面').split(' '));
+// 重叠后第二个字读轻声的单音节动词：看看、想想。
+const SPEECH_REDUP_VERBS = '看想试说听走尝问找写读学练聊谈玩洗歇坐';
+// 这些动词后面的「过」表示经历，读轻声：去过、看过。
+const SPEECH_GUO_VERBS = '去来吃看见听做学说用住玩喝试读写坐到想遇爬';
+
 class SpeechPracticeModule {
     constructor(presets = window.SPEECH_PRESETS || {}) {
         this.presets = presets;
@@ -82,6 +92,7 @@ class SpeechPracticeModule {
                 syllables[i] = '';
             }
         });
+        SpeechPracticeModule.markNeutral(chars, syllables);
         const ascii = { '，': ', ', '、': ', ', '。': '. ', '！': '! ', '？': '? ', '；': '; ', '：': ': ', '（': ' (', '）': ') ' };
         return chars.map((item, i) => item.isZh ? ` ${syllables[i]} ` : item.origin).join('')
             .replace(/[，、。！？；：（）]/g, mark => ascii[mark])
@@ -90,6 +101,26 @@ class SpeechPracticeModule {
             .replace(/([(“‘《「『【])\s+/g, '$1')
             .replace(/\s+/g, ' ')
             .trim();
+    }
+
+    static toneless(syllable) {
+        return syllable.normalize('NFD').replace(/[\u0300\u0301\u0304\u030c]/g, '').normalize('NFC');
+    }
+
+    static markNeutral(chars, syllables) {
+        const origins = chars.map(item => item.origin);
+        chars.forEach((item, i) => {
+            if (!item.isZh || !syllables[i]) return;
+            const prev = origins[i - 1], next = origins[i + 1] || '';
+            const word = `${prev}${item.origin}`, word3 = `${origins[i - 2]}${word}`;
+            // 东西南北、东西方的「西」和 大学生、留学生的「生」读本调。
+            const exception = (word === '东西' && '南方两部'.includes(next)) || (word === '学生' && '大中小留'.includes(origins[i - 2]));
+            const neutral = (SPEECH_NEUTRAL_WORDS.has(word) && !exception)
+                || SPEECH_NEUTRAL_WORDS.has(word3)
+                || (prev === item.origin && SPEECH_REDUP_VERBS.includes(item.origin))
+                || (item.origin === '过' && SPEECH_GUO_VERBS.includes(prev) && !'来去'.includes(next));
+            if (neutral) syllables[i] = SpeechPracticeModule.toneless(syllables[i]);
+        });
     }
 
     // pinyin-pro 处理不好的常见多音字，按前后字修正。
