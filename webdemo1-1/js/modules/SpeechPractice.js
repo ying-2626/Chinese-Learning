@@ -1,8 +1,10 @@
 // 语音测评的题库练习：按模式和难度随机出题、拼音开关、听示范。题目见 speech-presets.js。
+// 自己输入或粘贴的内容用 pinyin-pro 现场生成拼音。
 class SpeechPracticeModule {
     constructor(presets = window.SPEECH_PRESETS || {}) {
         this.presets = presets;
         this.current = null;
+        this.generated = null;
         this.bags = new Map();
         this.cache = new Map();
         this.audio = null;
@@ -38,8 +40,11 @@ class SpeechPracticeModule {
             });
         });
 
-        // 考试冲刺、工具页会直接改写文本；内容不再是当前题目时隐藏拼音和出处。
+        // 输入、粘贴或考试冲刺、工具页改写文本后，内容不再是当前题目时改用自动生成的拼音，并隐藏出处。
         new MutationObserver(() => this.sync()).observe(this.box, { childList: true, characterData: true, subtree: true });
+        // 输入法拼字时框里是临时字母，选完字再更新拼音。
+        this.box.addEventListener('compositionstart', () => { this.composing = true; });
+        this.box.addEventListener('compositionend', () => { this.composing = false; this.sync(); });
         const recordButton = document.getElementById('btn_control');
         if (recordButton) {
             new MutationObserver(() => this.setBusy(recordButton.dataset.state !== 'idle'))
@@ -47,6 +52,7 @@ class SpeechPracticeModule {
         }
 
         if (!this.box.textContent.trim()) this.next();
+        else this.sync();
     }
 
     mode() {
@@ -55,6 +61,48 @@ class SpeechPracticeModule {
 
     static normalize(text) {
         return String(text).replace(/[^\u3400-\u9fff\uf900-\ufaffA-Za-z0-9]/g, '');
+    }
+
+    // 输出与题库同样的写法：音节空格分隔，标点改半角并紧跟前一个音节。
+    static toPinyin(text) {
+        if (!window.pinyinPro || !/[\u3400-\u9fff\uf900-\ufaff]/.test(text)) return '';
+        const chars = window.pinyinPro.pinyin(text, { type: 'all' });
+        const syllables = chars.map(item => item.isZh ? item.pinyin : null);
+        chars.forEach((item, i) => {
+            const prev = chars[i - 1]?.isZh ? chars[i - 1].origin : '';
+            const prev2 = chars[i - 2]?.isZh ? chars[i - 2].origin : '';
+            const next = chars[i + 1]?.origin || '';
+            const next2 = chars[i + 2]?.origin || '';
+            if (!item.isZh) return;
+            if (item.origin !== '儿') {
+                syllables[i] = SpeechPracticeModule.fixReading(item.origin, syllables[i], prev, prev2, next, next2);
+            } else if (prev && syllables[i - 1] && !'女婴孤幼健宠胎男孙侄'.includes(prev) && !'子童女科时歌媳孙'.includes(next)) {
+                // 儿化：没事儿 → méi shìr
+                syllables[i - 1] += 'r';
+                syllables[i] = '';
+            }
+        });
+        const ascii = { '，': ', ', '、': ', ', '。': '. ', '！': '! ', '？': '? ', '；': '; ', '：': ': ', '（': ' (', '）': ') ' };
+        return chars.map((item, i) => item.isZh ? ` ${syllables[i]} ` : item.origin).join('')
+            .replace(/[，、。！？；：（）]/g, mark => ascii[mark])
+            .replace(/…+/g, '... ')
+            .replace(/\s+([,.!?;:)”’》」』】])/g, '$1')
+            .replace(/([(“‘《「『【])\s+/g, '$1')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    // pinyin-pro 处理不好的常见多音字，按前后字修正。
+    static fixReading(char, syllable, prev, prev2, next, next2) {
+        // 单独的「得」它一律给 dé：得到 dé、我得去 děi、跑得快 de。
+        if (char === '得' && syllable === 'dé' && prev) {
+            if ('到了分意失罪奖病益出知逞以当体手'.includes(next) || '获取赢难所不自求免心'.includes(prev)) return 'dé';
+            return '我你他她它们咱还就也都总可又只必非须'.includes(prev) ? 'děi' : 'de';
+        }
+        if (char === '地' && prev && (prev === prev2 || '真兴'.includes(prev))) return 'de'; // 慢慢地、认真地
+        if (char === '长' && next === '得') return 'zhǎng'; // 长得
+        if (char === '倒' && '茶水酒'.includes(next === '了' ? next2 : next)) return 'dào'; // 倒茶、倒了茶
+        return syllable;
     }
 
     // 每个模式和难度一副“牌”，抽完一轮再洗牌，避免短时间内重复。
@@ -109,21 +157,28 @@ class SpeechPracticeModule {
     }
 
     sync() {
-        if (this.current && SpeechPracticeModule.normalize(this.box.textContent) !== SpeechPracticeModule.normalize(this.current.text)) {
-            this.current = null;
-            this.render();
+        if (this.composing) return;
+        const text = this.box.textContent;
+        const key = SpeechPracticeModule.normalize(text);
+        if (this.current && key === SpeechPracticeModule.normalize(this.current.text)) return;
+        this.current = null;
+        // 评分后文本会变成不含标点的逐字着色，内容没变就保留原来带标点的拼音。
+        if (this.generated?.key !== key) {
+            this.generated = key ? { key, pinyin: SpeechPracticeModule.toPinyin(text) } : null;
         }
+        this.render();
     }
 
     render() {
         const item = this.current;
-        this.pinyin.textContent = item?.pinyin || '';
-        this.pinyin.hidden = !item || !this.showPinyin;
+        const pinyin = item ? item.pinyin : this.generated?.pinyin || '';
+        this.pinyin.textContent = pinyin;
+        this.pinyin.hidden = !pinyin || !this.showPinyin;
         if (this.source) {
             this.source.textContent = item?.source || '';
             this.source.hidden = !item?.source;
         }
-        if (this.pinyinButton) this.pinyinButton.disabled = this.busy || !item;
+        if (this.pinyinButton) this.pinyinButton.disabled = this.busy || !pinyin;
     }
 
     setBusy(busy) {
